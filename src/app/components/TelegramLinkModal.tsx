@@ -22,11 +22,11 @@ export default function TelegramLinkModal() {
   const [loading, setLoading] = useState(false);
 
   const handleLinkTelegram = async () => {
-    // Validar Premium
     if (!checkPremium()) return;
 
-    if (!telegramCode.trim()) {
-      toast.error("Ingresa el código de Telegram");
+    const rawInput = telegramCode.trim();
+    if (!rawInput) {
+      toast.error("Pega el enlace o código enviado por el bot de Telegram");
       return;
     }
 
@@ -37,25 +37,25 @@ export default function TelegramLinkModal() {
 
     setLoading(true);
     try {
-      // Extraer chat_id si es una URL, si no usar el valor directamente
-      let chatId = telegramCode;
+      let token = rawInput;
       try {
-        const url = new URL(telegramCode);
-        chatId = url.searchParams.get("chat_id") || telegramCode;
+        const url = new URL(rawInput);
+        token = url.searchParams.get("token") || rawInput;
       } catch {
-        // No es una URL válida, usar el valor tal cual
+        // El usuario pegó directamente el token
       }
 
-      const res = await fetch(
-        `${API_URL}/telegram/link?chat_id=${chatId}&workspace_id=${currentWorkspace.id}`,
-        {
-          method: "POST",
-          credentials: "include",
-        }
-      );
+      const params = new URLSearchParams({
+        token,
+        workspace_id: String(currentWorkspace.id),
+      });
+
+      const res = await fetch(`${API_URL}/telegram/link?${params.toString()}`, {
+        method: "POST",
+        credentials: "include",
+      });
 
       if (res.status === 403) {
-        // No tiene Premium
         setShowUpgradeModal(true);
         return;
       }
@@ -65,11 +65,10 @@ export default function TelegramLinkModal() {
         setTelegramCode("");
         setOpen(false);
       } else {
-        const error = await res.json();
+        const error = await res.json().catch(() => ({}));
         toast.error(error.detail || "Error al vincular Telegram");
       }
-    } catch (error) {
-      console.error("Error:", error);
+    } catch {
       toast.error("Error al vincular Telegram");
     } finally {
       setLoading(false);
@@ -77,8 +76,7 @@ export default function TelegramLinkModal() {
   };
 
   const openTelegramBot = () => {
-    // Abre el bot de Telegram (reemplaza con tu nombre de usuario del bot)
-    window.open("https://t.me/plurafinanzas_bot", "_blank");
+    window.open("https://t.me/plurafinanzas_bot", "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -101,10 +99,14 @@ export default function TelegramLinkModal() {
               </p>
               <ol className="list-decimal list-inside mt-2 space-y-1 text-sm text-blue-900 dark:text-blue-100">
                 <li>Abre el bot de Telegram</li>
-                <li>Escribe <code className="bg-gray-200 dark:bg-gray-700 px-2 py-0.5 rounded text-xs">/start</code></li>
-                <li>El bot enviará una URL (ej: http://localhost:3000/link-telegram?chat_id=354567247)</li>
-                <li>Copia esa URL o solo el número del chat_id</li>
-                <li>Pégalo abajo y haz clic en &quot;Vincular&quot;</li>
+                <li>
+                  Escribe{" "}
+                  <code className="bg-gray-200 dark:bg-gray-700 px-2 py-0.5 rounded text-xs">
+                    /start
+                  </code>
+                </li>
+                <li>Abre el enlace que te envía el bot o pégalo aquí abajo</li>
+                <li>Haz clic en &quot;Vincular&quot;</li>
               </ol>
             </div>
 
@@ -117,28 +119,28 @@ export default function TelegramLinkModal() {
 
             <div>
               <label className="text-sm font-medium">
-                URL o Chat ID de Telegram:
+                Enlace o código de vinculación:
               </label>
               <input
                 type="text"
                 value={telegramCode}
                 onChange={(e) => setTelegramCode(e.target.value)}
-                placeholder="Pega la URL o el número: 354567247"
+                placeholder="Pega aquí el enlace enviado por el bot"
                 className="w-full mt-2 px-3 py-2 border rounded-md bg-background text-foreground placeholder:text-muted-foreground"
               />
             </div>
 
             <Button
               onClick={handleLinkTelegram}
-              disabled={loading || !isPremium}
+              disabled={loading}
               className="w-full"
             >
               {loading ? "Vinculando..." : "✅ Vincular"}
             </Button>
 
             {!isPremium && (
-              <p className="text-xs text-red-600 dark:text-red-400">
-                ⚠️ Telegram requiere plan Premium
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                💡 El bot de Telegram está disponible en el plan Premium.
               </p>
             )}
           </div>

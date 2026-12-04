@@ -1,30 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "../store/Store";
+import { API_URL } from "../lib/constants";
 import { Loader2, CheckCircle } from "lucide-react";
 
-export default function CheckoutSuccessPage() {
+function CheckoutSuccessContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { userValid, user } = useAuthStore();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     const handleSuccess = async () => {
       try {
-        // Refrescar datos del usuario desde el backend
-        // Esto obtiene el plan actualizado a "premium" desde la BD
+        const sessionId = searchParams.get("session_id");
+        if (sessionId) {
+          const params = new URLSearchParams({ session_id: sessionId });
+          await fetch(`${API_URL}/payments/verify-session?${params.toString()}`, {
+            method: "POST",
+            credentials: "include",
+          });
+        }
+
         await userValid();
-        
-        // Esperar 2 segundos y redirigir al dashboard
-        setTimeout(() => {
+
+        timer = setTimeout(() => {
           router.push("/dashboard");
         }, 2000);
       } catch (error) {
         console.error("Error al refrescar datos:", error);
-        // Incluso si hay error, redirigir al dashboard
-        setTimeout(() => {
+        timer = setTimeout(() => {
           router.push("/dashboard");
         }, 2500);
       } finally {
@@ -33,7 +42,11 @@ export default function CheckoutSuccessPage() {
     };
 
     handleSuccess();
-  }, [userValid, router]);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [searchParams, userValid, router]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-teal-50 to-teal-100 dark:from-teal-950 dark:to-teal-900 flex items-center justify-center p-4">
@@ -58,5 +71,19 @@ export default function CheckoutSuccessPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CheckoutSuccessPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          Cargando...
+        </div>
+      }
+    >
+      <CheckoutSuccessContent />
+    </Suspense>
   );
 }

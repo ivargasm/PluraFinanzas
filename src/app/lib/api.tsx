@@ -34,7 +34,9 @@ export const logout = async (url: string) => {
 export async function register(username: string, email: string, password: string, url: string, invitation_token?: string | null) {
     try {
         const body: { username: string; email: string; password: string } = { username, email, password };
-        const queryParams = invitation_token ? `?invitation_token=${invitation_token}` : '';
+        const queryParams = invitation_token
+            ? `?${new URLSearchParams({ invitation_token }).toString()}`
+            : '';
         
         const res = await fetch(`${url}/auth/register${queryParams}`, {
             method: "POST",
@@ -243,9 +245,10 @@ export async function getRecurringStatus(url: string, workspaceId: number) {
 
 // Export
 export async function exportTransactionsCSV(url: string, workspaceId: number, startDate?: string, endDate?: string) {
-    let endpoint = `${url}/transactions/export?workspace_id=${workspaceId}`;
-    if (startDate) endpoint += `&start_date=${startDate}`;
-    if (endDate) endpoint += `&end_date=${endDate}`;
+    const params = new URLSearchParams({ workspace_id: String(workspaceId) });
+    if (startDate) params.set('start_date', startDate);
+    if (endDate) params.set('end_date', endDate);
+    const endpoint = `${url}/transactions/export?${params.toString()}`;
     
     const res = await fetch(endpoint, { credentials: 'include' });
     
@@ -270,9 +273,10 @@ export async function exportTransactionsCSV(url: string, workspaceId: number, st
 
 // Reports
 export async function getReportSummary(url: string, workspaceId: number, startDate?: string, endDate?: string) {
-    let endpoint = `${url}/reports/summary?workspace_id=${workspaceId}`;
-    if (startDate) endpoint += `&start_date=${startDate}`;
-    if (endDate) endpoint += `&end_date=${endDate}`;
+    const params = new URLSearchParams({ workspace_id: String(workspaceId) });
+    if (startDate) params.set('start_date', startDate);
+    if (endDate) params.set('end_date', endDate);
+    const endpoint = `${url}/reports/summary?${params.toString()}`;
     
     const res = await fetch(endpoint, { credentials: 'include' });
     
