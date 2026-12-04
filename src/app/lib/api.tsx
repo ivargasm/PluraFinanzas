@@ -1,15 +1,29 @@
-import { redirect } from "next/navigation";
-
 interface CustomError extends Error {
     status?: number;
 }
 
-export const fetchUser = async (url: string) => {
-    const res = await fetch(`${url}/auth/me`, { credentials: 'include' });
-    if (!res.ok) redirect("/auth/login");;
-    return res.json();
-};
+async function authFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const res = await fetch(input, {
+        ...init,
+        credentials: 'include',
+    });
 
+    if (res.status === 401 && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('plura:unauthorized'));
+    }
+
+    return res;
+}
+
+export const fetchUser = async (url: string) => {
+    try {
+        const res = await fetch(`${url}/auth/me`, { credentials: 'include' });
+        if (!res.ok) return null;
+        return await res.json();
+    } catch {
+        return null;
+    }
+};
 
 export const login = async (email: string, password: string, url: string) => {
     const res = await fetch(`${url}/auth/login`, {
@@ -18,7 +32,10 @@ export const login = async (email: string, password: string, url: string) => {
         credentials: 'include',
         body: JSON.stringify({ email, password }),
     });
-    if (!res.ok) throw new Error('Credenciales incorrectas');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Credenciales incorrectas');
+    }
     return res;
 };
 
@@ -27,112 +44,134 @@ export const logout = async (url: string) => {
         method: 'POST',
         credentials: 'include',
     });
-    if (!res.ok) throw new Error('Error al cerrar sesión');
     return res;
 };
 
-export async function register(username: string, email: string, password: string, url: string, invitation_token?: string | null) {
-    try {
-        const body: { username: string; email: string; password: string } = { username, email, password };
-        const queryParams = invitation_token
-            ? `?${new URLSearchParams({ invitation_token }).toString()}`
-            : '';
-        
-        const res = await fetch(`${url}/auth/register${queryParams}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        });
+export async function register(
+    username: string,
+    email: string,
+    password: string,
+    url: string,
+    invitation_token?: string | null
+) {
+    const body = { username, email, password };
+    const queryParams = invitation_token
+        ? `?${new URLSearchParams({ invitation_token }).toString()}`
+        : '';
 
-        return res.json();
-    } catch (error) {
-        console.error("Error en el registro:", error);
-        return false;
+    const res = await fetch(`${url}/auth/register${queryParams}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data.detail || 'Error al registrar usuario');
     }
+
+    return data;
 }
 
-export async function forgot_password(url: string, email: string){
+export async function forgot_password(url: string, email: string) {
     const res = await fetch(`${url}/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
     });
 
-    if (!res.ok) throw new Error('Error al enviar el correo');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al enviar el correo');
+    }
     return res;
 }
 
-export async function reset_password(url: string, new_password: string, token: string){
+export async function reset_password(url: string, new_password: string, token: string) {
     const res = await fetch(`${url}/auth/reset-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, new_password }),
     });
 
-    if (!res.ok) throw new Error('Error al resetear la contraseña');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al restablecer la contraseña');
+    }
     return res;
 }
 
 // Workspaces
 export async function createWorkspace(url: string, name: string, monthly_budget?: number) {
-    const res = await fetch(`${url}/workspaces/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
+    const res = await authFetch(`${url}/workspaces/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, monthly_budget }),
     });
-    if (!res.ok) throw new Error('Error al crear workspace');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al crear workspace');
+    }
     return res.json();
 }
 
-export async function updateWorkspace(url: string, workspaceId: number, data: { name?: string; monthly_budget?: number }) {
-    const res = await fetch(`${url}/workspaces/${workspaceId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
+export async function updateWorkspace(
+    url: string,
+    workspaceId: number,
+    data: { name?: string; monthly_budget?: number }
+) {
+    const res = await authFetch(`${url}/workspaces/${workspaceId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error('Error al actualizar workspace');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al actualizar workspace');
+    }
     return res.json();
 }
 
 export async function getWorkspaceMembers(url: string, workspaceId: number) {
-    const res = await fetch(`${url}/workspaces/${workspaceId}/members/`, {
-        credentials: 'include',
-    });
+    const res = await authFetch(`${url}/workspaces/${workspaceId}/members/`);
     if (!res.ok) throw new Error('Error al obtener miembros');
     return res.json();
 }
 
-export async function addWorkspaceMember(url: string, workspaceId: number, email: string, role: string = "member") {
-    const res = await fetch(`${url}/workspaces/${workspaceId}/members/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
+export async function addWorkspaceMember(
+    url: string,
+    workspaceId: number,
+    email: string,
+    role: string = 'member'
+) {
+    const res = await authFetch(`${url}/workspaces/${workspaceId}/members/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, role }),
     });
     if (!res.ok) {
-        const error = await res.json();
+        const error = await res.json().catch(() => ({}));
         throw new Error(error.detail || 'Error al agregar miembro');
     }
     return res.json();
 }
 
 export async function removeWorkspaceMember(url: string, workspaceId: number, userId: number) {
-    const res = await fetch(`${url}/workspaces/${workspaceId}/members/${userId}`, {
-        method: "DELETE",
-        credentials: 'include',
+    const res = await authFetch(`${url}/workspaces/${workspaceId}/members/${userId}`, {
+        method: 'DELETE',
     });
-    if (!res.ok) throw new Error('Error al eliminar miembro');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al eliminar miembro');
+    }
     return res.json();
 }
 
 // Categories
 export async function createCategory(url: string, name: string, workspace_id: number) {
-    const res = await fetch(`${url}/categories/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
+    const res = await authFetch(`${url}/categories/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, workspace_id }),
     });
     if (!res.ok) throw new Error('Error al crear categoría');
@@ -140,9 +179,8 @@ export async function createCategory(url: string, name: string, workspace_id: nu
 }
 
 export async function deleteCategory(url: string, categoryId: number) {
-    const res = await fetch(`${url}/categories/${categoryId}`, {
-        method: "DELETE",
-        credentials: 'include',
+    const res = await authFetch(`${url}/categories/${categoryId}`, {
+        method: 'DELETE',
     });
     if (!res.ok) throw new Error('Error al eliminar categoría');
     return res.json();
@@ -150,10 +188,9 @@ export async function deleteCategory(url: string, categoryId: number) {
 
 // Transactions
 export async function createTransaction(url: string, data: unknown) {
-    const res = await fetch(`${url}/transactions/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
+    const res = await authFetch(`${url}/transactions/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     });
     if (!res.ok) throw new Error('Error al crear transacción');
@@ -161,9 +198,8 @@ export async function createTransaction(url: string, data: unknown) {
 }
 
 export async function deleteTransaction(url: string, transactionId: number) {
-    const res = await fetch(`${url}/transactions/${transactionId}`, {
-        method: "DELETE",
-        credentials: 'include',
+    const res = await authFetch(`${url}/transactions/${transactionId}`, {
+        method: 'DELETE',
     });
     if (!res.ok) throw new Error('Error al eliminar transacción');
     return res.json();
@@ -171,25 +207,25 @@ export async function deleteTransaction(url: string, transactionId: number) {
 
 // Recurring Transactions
 export async function getRecurringTransactions(url: string, workspaceId: number) {
-    const res = await fetch(`${url}/recurring/?workspace_id=${workspaceId}`, {
-        credentials: 'include',
-    });
+    const res = await authFetch(`${url}/recurring/?workspace_id=${workspaceId}`);
     if (!res.ok) throw new Error('Error al obtener gastos recurrentes');
     return res.json();
 }
 
-export async function createRecurringTransaction(url: string, data: {
-    name: string;
-    amount: number;
-    description?: string;
-    day_of_month: number;
-    workspace_id: number;
-    category_id?: number | string | null;
-}) {
-    const res = await fetch(`${url}/recurring/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
+export async function createRecurringTransaction(
+    url: string,
+    data: {
+        name: string;
+        amount: number;
+        description?: string;
+        day_of_month: number;
+        workspace_id: number;
+        category_id?: number | string | null;
+    }
+) {
+    const res = await authFetch(`${url}/recurring/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
     });
     if (!res.ok) throw new Error('Error al crear gasto recurrente');
@@ -197,69 +233,68 @@ export async function createRecurringTransaction(url: string, data: {
 }
 
 export async function toggleRecurringTransaction(url: string, recurringId: number) {
-    const res = await fetch(`${url}/recurring/${recurringId}/toggle`, {
-        method: "PATCH",
-        credentials: 'include',
+    const res = await authFetch(`${url}/recurring/${recurringId}/toggle`, {
+        method: 'PATCH',
     });
     if (!res.ok) throw new Error('Error al cambiar estado');
     return res.json();
 }
 
 export async function deleteRecurringTransaction(url: string, recurringId: number) {
-    const res = await fetch(`${url}/recurring/${recurringId}`, {
-        method: "DELETE",
-        credentials: 'include',
+    const res = await authFetch(`${url}/recurring/${recurringId}`, {
+        method: 'DELETE',
     });
     if (!res.ok) throw new Error('Error al eliminar gasto recurrente');
     return res.json();
 }
 
 export async function generateRecurringForMonth(url: string, workspaceId: number) {
-    const res = await fetch(`${url}/recurring/generate-month?workspace_id=${workspaceId}`, {
-        method: "POST",
-        credentials: 'include',
+    const res = await authFetch(`${url}/recurring/generate-month?workspace_id=${workspaceId}`, {
+        method: 'POST',
     });
     if (!res.ok) throw new Error('Error al generar transacciones');
     return res.json();
 }
 
 export async function generateSingleRecurring(url: string, recurringId: number) {
-    const res = await fetch(`${url}/recurring/generate-one/${recurringId}`, {
-        method: "POST",
-        credentials: 'include',
+    const res = await authFetch(`${url}/recurring/generate-one/${recurringId}`, {
+        method: 'POST',
     });
     if (!res.ok) {
-        const error = await res.json();
+        const error = await res.json().catch(() => ({}));
         throw new Error(error.detail || 'Error al generar transacción');
     }
     return res.json();
 }
 
 export async function getRecurringStatus(url: string, workspaceId: number) {
-    const res = await fetch(`${url}/recurring/status?workspace_id=${workspaceId}`, {
-        credentials: 'include',
-    });
+    const res = await authFetch(`${url}/recurring/status?workspace_id=${workspaceId}`);
     if (!res.ok) throw new Error('Error al obtener estado');
     return res.json();
 }
 
 // Export
-export async function exportTransactionsCSV(url: string, workspaceId: number, startDate?: string, endDate?: string) {
+export async function exportTransactionsCSV(
+    url: string,
+    workspaceId: number,
+    startDate?: string,
+    endDate?: string
+) {
     const params = new URLSearchParams({ workspace_id: String(workspaceId) });
     if (startDate) params.set('start_date', startDate);
     if (endDate) params.set('end_date', endDate);
     const endpoint = `${url}/transactions/export?${params.toString()}`;
-    
-    const res = await fetch(endpoint, { credentials: 'include' });
-    
+
+    const res = await authFetch(endpoint);
+
     if (res.status === 403) {
         const error: CustomError = new Error('Premium required');
         error.status = 403;
         throw error;
     }
-    
+
     if (!res.ok) throw new Error('Error al exportar datos');
-    
+
     const blob = await res.blob();
     const downloadUrl = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -272,63 +307,66 @@ export async function exportTransactionsCSV(url: string, workspaceId: number, st
 }
 
 // Reports
-export async function getReportSummary(url: string, workspaceId: number, startDate?: string, endDate?: string) {
+export async function getReportSummary(
+    url: string,
+    workspaceId: number,
+    startDate?: string,
+    endDate?: string
+) {
     const params = new URLSearchParams({ workspace_id: String(workspaceId) });
     if (startDate) params.set('start_date', startDate);
     if (endDate) params.set('end_date', endDate);
     const endpoint = `${url}/reports/summary?${params.toString()}`;
-    
-    const res = await fetch(endpoint, { credentials: 'include' });
-    
+
+    const res = await authFetch(endpoint);
+
     if (res.status === 403) {
         const error: CustomError = new Error('Premium required');
         error.status = 403;
         throw error;
     }
-    
+
     if (!res.ok) throw new Error('Error al obtener resumen');
     return res.json();
 }
 
 export async function getMonthlyTrend(url: string, workspaceId: number, months: number = 6) {
-    const res = await fetch(`${url}/reports/monthly-trend?workspace_id=${workspaceId}&months=${months}`, {
-        credentials: 'include',
+    const params = new URLSearchParams({
+        workspace_id: String(workspaceId),
+        months: String(months),
     });
-    
+    const res = await authFetch(`${url}/reports/monthly-trend?${params.toString()}`);
+
     if (res.status === 403) {
         const error: CustomError = new Error('Premium required');
         error.status = 403;
         throw error;
     }
-    
+
     if (!res.ok) throw new Error('Error al obtener tendencia');
     return res.json();
 }
 
 // Payments - Stripe
 export async function createCheckoutSession(url: string) {
-    const res = await fetch(`${url}/payments/create-checkout-session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
+    const res = await authFetch(`${url}/payments/create-checkout-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
     });
     if (!res.ok) {
-        const error = await res.json();
+        const error = await res.json().catch(() => ({}));
         throw new Error(error.detail || 'Error al crear sesión de pago');
     }
     return res.json();
 }
 
 export async function cancelSubscription(url: string) {
-    const res = await fetch(`${url}/payments/cancel-subscription`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: 'include',
-        body: JSON.stringify({}),
+    const res = await authFetch(`${url}/payments/cancel-subscription`, {
+        method: 'POST',
     });
     if (!res.ok) {
-        const error = await res.json();
+        const error = await res.json().catch(() => ({}));
         throw new Error(error.detail || 'Error al cancelar suscripción');
     }
     return res.json();

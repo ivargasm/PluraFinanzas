@@ -63,7 +63,7 @@ export default function UpgradeModal({ isOpen, onClose, featureName }: UpgradeMo
 
           <div className="pt-2">
             <p className="text-lg font-bold text-teal-900 dark:text-white">
-              $9.99 <span className="text-sm font-normal">/mes</span>
+              $100 MXN <span className="text-sm font-normal">/mes</span>
             </p>
           </div>
         </div>

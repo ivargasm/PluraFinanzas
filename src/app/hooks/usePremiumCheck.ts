@@ -1,42 +1,12 @@
+import { useState } from "react";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import { useAuthStore } from "../store/Store";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+
+export const FREE_WORKSPACE_LIMIT = 2;
 
 /**
- * Hook para verificar si un usuario tiene acceso a features premium
- * Redirige a pricing si no tiene acceso
- */
-export function usePremiumCheck() {
-  const { user } = useAuthStore();
-  const router = useRouter();
-  const [isPremium, setIsPremium] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    if (!user) {
-      router.push("/auth/login");
-      return;
-    }
-
-    // Verificar si el usuario tiene plan premium
-    const hasPremium = user.plan === "premium";
-    setIsPremium(hasPremium);
-    setIsLoading(false);
-
-    // Si no tiene premium, redirigir a pricing
-    if (!hasPremium) {
-      router.push("/pricing?upgrade_required=true");
-    }
-  }, [user, router]);
-
-  return { isPremium, isLoading };
-}
-
-/**
- * Hook para bloquear features específicas
- * Muestra modal de upgrade en lugar de redirigir
- * Valida lógica híbrida: user.plan OR workspace.plan
+ * Hook para bloquear features específicas con modal de upgrade.
+ * Valida lógica híbrida: user.plan === 'premium' OR workspace.plan === 'premium'.
  */
 export function usePremiumFeatureGuard() {
   const { user } = useAuthStore();
@@ -49,10 +19,9 @@ export function usePremiumFeatureGuard() {
       return false;
     }
 
-    // Validación híbrida: user es premium O workspace es premium
     const hasUserPremium = user.plan === "premium";
     const hasWorkspacePremium = currentWorkspace?.plan === "premium";
-    
+
     if (!hasUserPremium && !hasWorkspacePremium) {
       setShowUpgradeModal(true);
       return false;
@@ -69,27 +38,19 @@ export function usePremiumFeatureGuard() {
 }
 
 /**
- * Hook para verificar límites de workspace (Free plan)
+ * Hook para verificar límites de creación de workspaces (Plan Free: máximo 2 como propietario).
  */
 export function useWorkspaceLimit() {
   const { workspaces } = useWorkspaceStore();
   const { user } = useAuthStore();
 
-  const canCreateWorkspace = (): boolean => {
-    if (!user) return false;
+  const ownedCount = user
+    ? (workspaces ?? []).filter((ws) => ws.owner_id === Number(user.id)).length
+    : 0;
 
-    // Si es Premium, no hay límite
-    if (user.plan === "premium") {
-      return true;
-    }
+  const canCreateWorkspace = Boolean(
+    user && (user.plan === "premium" || ownedCount < FREE_WORKSPACE_LIMIT)
+  );
 
-    // Si es Free, solo puede tener 1 workspace
-    const userWorkspaceCount = (workspaces ?? []).filter((ws) => {
-      return ws.owner_id === parseInt(user.id);
-    }).length;
-
-    return userWorkspaceCount < 1;
-  };
-
-  return { canCreateWorkspace };
+  return { canCreateWorkspace, ownedCount, limit: FREE_WORKSPACE_LIMIT };
 }

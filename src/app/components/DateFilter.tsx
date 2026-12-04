@@ -1,6 +1,6 @@
 "use client";
 
-import { useDataStore } from "@/app/store/dataStore";
+import { useDataStore, formatLocalDate } from "@/app/store/dataStore";
 import { useWorkspaceStore } from "@/app/store/workspaceStore";
 
 export default function DateFilter() {
@@ -9,19 +9,17 @@ export default function DateFilter() {
 
     const handlePreset = (preset: 'current' | 'last' | 'all') => {
         const now = new Date();
-        let start = '', end = '';
+        let start = '';
+        let end = '';
 
         switch (preset) {
             case 'current':
-                start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-                // Agregar un día para incluir el día completo
-                const tomorrow = new Date(now);
-                tomorrow.setDate(tomorrow.getDate() + 1);
-                end = tomorrow.toISOString().split('T')[0];
+                start = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 1));
+                end = formatLocalDate(now);
                 break;
             case 'last':
-                start = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split('T')[0];
-                end = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split('T')[0];
+                start = formatLocalDate(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+                end = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 0));
                 break;
             case 'all':
                 start = '';
@@ -37,14 +35,18 @@ export default function DateFilter() {
 
     const handleCustomDate = () => {
         if (currentWorkspace) {
-            fetchTransactions(currentWorkspace.id, dateFilter.start || undefined, dateFilter.end || undefined);
+            fetchTransactions(
+                currentWorkspace.id,
+                dateFilter.start || undefined,
+                dateFilter.end || undefined
+            );
         }
     };
 
     return (
         <div className="bg-card p-4 rounded-lg border border-border space-y-3">
             <h3 className="font-semibold text-sm text-foreground">📅 Período</h3>
-            
+
             <div className="flex flex-wrap gap-2">
                 <button
                     onClick={() => handlePreset('current')}

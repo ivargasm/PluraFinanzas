@@ -42,14 +42,15 @@ export default function RegisterForm() {
         }
     }, [user, userAuth, router]);
 
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
 
     const validateForm = () => {
         const newErrors = [];
 
         // Validar nombre de usuario
-        if (!/^[a-zA-Z0-9]+$/.test(form.username)) {
-            newErrors.push("El nombre de usuario solo puede contener letras y números.");
+        if (!/^[a-zA-Z0-9_]+$/.test(form.username)) {
+            newErrors.push("El nombre de usuario solo puede contener letras, números y guiones bajos.");
         }
         if (form.username.length < 3 || form.username.length > 50) {
             newErrors.push("El nombre de usuario debe tener entre 3 y 50 caracteres.");
@@ -59,7 +60,7 @@ export default function RegisterForm() {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
             newErrors.push("El correo electrónico no es válido.");
         }
-        if (form.email.length > 50) {
+        if (form.email.length > 100) {
             newErrors.push("El correo electrónico es demasiado largo.");
         }
 
@@ -70,8 +71,8 @@ export default function RegisterForm() {
         if (!/[A-Z]/.test(form.password) || !/[a-z]/.test(form.password) || !/[0-9]/.test(form.password) || !/[^A-Za-z0-9]/.test(form.password)) {
             newErrors.push("La contraseña debe incluir una mayúscula, una minúscula, un número y un carácter especial.");
         }
-        if (form.password.length > 100) {
-            newErrors.push("La contraseña es demasiado larga.");
+        if (form.password.length > 72) {
+            newErrors.push("La contraseña no debe exceder 72 caracteres.");
         }
 
         // Validar confirmación de contraseña
@@ -92,11 +93,16 @@ export default function RegisterForm() {
         e.preventDefault();
         if (!validateForm()) return;
 
-        const success = await registerUser(form.username, form.email, form.password, invitationToken);
-        if (success) {
-            router.push("/auth/login");
-        } else {
-            setErrors(["Error al registrar. Inténtalo nuevamente."]);
+        setIsSubmitting(true);
+        try {
+            const result = await registerUser(form.username, form.email, form.password, invitationToken);
+            if (result.ok) {
+                router.push("/auth/login");
+            } else {
+                setErrors([result.error || "Error al registrar. Inténtalo nuevamente."]);
+            }
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -204,8 +210,12 @@ export default function RegisterForm() {
                         </div>
                     </CardContent>
                     <CardFooter className="flex flex-col space-y-4">
-                        <Button className="w-full bg-gray-500 dark:bg-gray-700 border-gray-300 dark:border-gray-600 hover:bg-primary/90 text-white">
-                            Registrarse
+                        <Button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="w-full bg-gray-700 dark:bg-gray-700 border-gray-300 dark:border-gray-600 hover:bg-primary/90 text-white"
+                        >
+                            {isSubmitting ? "Registrando..." : "Registrarse"}
                         </Button>
                         <div className="text-center text-sm">
                             ¿Ya tienes una cuenta?{" "}

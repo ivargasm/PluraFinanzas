@@ -1,35 +1,35 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { useAuthStore } from '../../store/Store';
 import { useWorkspaceStore } from '../../store/workspaceStore';
-import { useDataStore } from '../../store/dataStore';
-import UpgradeModal from '../../components/UpgradeModal';
-
-interface Transaction {
-  id: number;
-  amount: number;
-  description: string | null;
-  date: string;
-  workspace_id: number;
-  category_id: number | string | null;
-  user_id: number;
-  username: string;
-  category_name: string | null;
-  recurring_transaction_id: number | null;
-}
-import { useRouter } from 'next/navigation';
+import {
+  useDataStore,
+  Transaction,
+  formatLocalDate,
+  parseTransactionLocalDate,
+} from '../../store/dataStore';
 import { deleteTransaction, exportTransactionsCSV } from '../../lib/api';
 import { API_URL } from '../../lib/constants';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import DateFilter from '../../components/DateFilter';
-import { toast } from 'sonner';
+import WorkspaceSelector from '../../components/WorkspaceSelector';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import UpgradeModal from '../../components/UpgradeModal';
 
 export default function TransactionsPage() {
-  const { userAuth, userValid, user } = useAuthStore();
+  const { userAuth, authChecked, userValid, user } = useAuthStore();
   const { currentWorkspace } = useWorkspaceStore();
   const { transactions, categories, fetchTransactions, dateFilter } = useDataStore();
   const router = useRouter();
@@ -44,31 +44,39 @@ export default function TransactionsPage() {
   const [editDate, setEditDate] = useState('');
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
-  // Validación híbrida: usuario es premium O workspace es premium
   const hasUserPremium = user?.plan === 'premium';
   const hasWorkspacePremium = currentWorkspace?.plan === 'premium';
   const canExportCSV = hasUserPremium || hasWorkspacePremium;
 
   useEffect(() => {
-    userValid();
-  }, [userValid]);
-
-  useEffect(() => {
-    if (!userAuth) {
-      router.push('/auth/login');
-    }
-  }, [userAuth, router]);
+    let active = true;
+    const verify = async () => {
+      const ok = await userValid();
+      if (active && !ok) {
+        router.replace('/auth/login');
+      }
+    };
+    verify();
+    return () => {
+      active = false;
+    };
+  }, [userValid, router]);
 
   const handleDelete = async () => {
     if (!currentWorkspace || !deleteId) return;
     const id = deleteId;
     try {
       await deleteTransaction(API_URL, id);
-      fetchTransactions(currentWorkspace.id, dateFilter.start || undefined, dateFilter.end || undefined);
+      fetchTransactions(
+        currentWorkspace.id,
+        dateFilter.start || undefined,
+        dateFilter.end || undefined
+      );
       toast.success('Transacción eliminada');
-    } catch (error) {
-      console.error('Error deleting transaction:', error);
-      toast.error('Error al eliminar');
+    } catch {
+      toast.error('Error al eliminar transacción');
+    } finally {
+      setDeleteId(null);
     }
   };
 
@@ -77,83 +85,118 @@ export default function TransactionsPage() {
     setEditAmount(transaction.amount.toString());
     setEditDescription(transaction.description || '');
     setEditCategory(transaction.category_id?.toString() || '');
-    setEditDate(new Date(transaction.date).toISOString().split('T')[0]);
+    setEditDate(formatLocalDate(parseTransactionLocalDate(transaction.date)));
   };
 
   const handleUpdate = async () => {
     if (!currentWorkspace || !editingTransaction) return;
+
+    const parsedAmount = parseFloat(editAmount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toast.error('Ingresa un monto mayor a 0');
+      return;
+    }
+
     try {
       const res = await fetch(`${API_URL}/transactions/${editingTransaction.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
-          amount: parseFloat(editAmount),
-          description: editDescription,
-          category_id: editCategory ? (editCategory.startsWith('default_') ? editCategory : parseInt(editCategory)) : null,
-          date: editDate,
+          amount: parsedAmount,
+          description: editDescription.trim() || null,
+          category_id: editCategory
+            ? editCategory.startsWith('default_')
+              ? editCategory
+              : parseInt(editCategory, 10)
+            : null,
+          date: editDate ? `${editDate}T12:00:00` : undefined,
           workspace_id: currentWorkspace.id,
         }),
       });
-      if (res.ok) {
-        fetchTransactions(currentWorkspace.id, dateFilter.start || undefined, dateFilter.end || undefined);
-        setEditingTransaction(null);
-        toast.success('Transacción actualizada');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al actualizar transacción');
       }
+      fetchTransactions(
+        currentWorkspace.id,
+        dateFilter.start || undefined,
+        dateFilter.end || undefined
+      );
+      setEditingTransaction(null);
+      toast.success('Transacción actualizada');
     } catch (error) {
-      console.error('Error updating transaction:', error);
-      toast.error('Error al actualizar');
+      toast.error(error instanceof Error ? error.message : 'Error al actualizar');
     }
   };
 
   const handleExport = async () => {
     if (!currentWorkspace) return;
+    if (!canExportCSV) {
+      setShowUpgradeModal(true);
+      return;
+    }
+
     try {
       await exportTransactionsCSV(
-        API_URL, 
-        currentWorkspace.id, 
-        dateFilter.start || undefined, 
+        API_URL,
+        currentWorkspace.id,
+        dateFilter.start || undefined,
         dateFilter.end || undefined
       );
       toast.success('Archivo descargado');
     } catch (error) {
-      // Manejar error 403 (Premium required)
       if ((error as Error & { status?: number })?.status === 403) {
         setShowUpgradeModal(true);
-        toast.error('Descargar CSV requiere plan Premium');
       } else {
-        console.error('Error exporting:', error);
         toast.error('Error al exportar datos');
       }
     }
   };
 
   const filteredTransactions = transactions.filter((t) => {
-    const matchesSearch = !searchTerm || 
+    const matchesSearch =
+      !searchTerm ||
       t.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       t.username.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesCategory = !filterCategory || 
-      (filterCategory.startsWith('default_') ? t.category_id === filterCategory : t.category_id === parseInt(filterCategory));
+
+    const matchesCategory =
+      !filterCategory ||
+      (filterCategory.startsWith('default_')
+        ? t.category_id === filterCategory
+        : t.category_id === parseInt(filterCategory, 10));
 
     return matchesSearch && matchesCategory;
   });
 
   const totalAmount = filteredTransactions.reduce((sum, t) => sum + t.amount, 0);
 
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <span className="text-muted-foreground text-sm">Cargando transacciones...</span>
+      </div>
+    );
+  }
+
   if (!userAuth) return null;
 
   return (
     <div className="min-h-screen bg-background pt-20">
       <div className="max-w-7xl mx-auto px-4 py-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+          <h1 className="text-2xl font-bold text-foreground">Transacciones Detalladas</h1>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Workspace:</span>
+            <WorkspaceSelector />
+          </div>
+        </div>
+
         <div className="mb-6">
           <DateFilter />
         </div>
-        
-        <div className="bg-card rounded-lg border border-border p-6">
-          <h1 className="text-2xl font-bold mb-6 text-foreground">Transacciones Detalladas</h1>
 
-          {/* Filtros */}
+        <div className="bg-card rounded-lg border border-border p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <Input
               placeholder="Buscar por descripción o usuario"
@@ -175,22 +218,21 @@ export default function TransactionsPage() {
             </select>
           </div>
 
-          {/* Resumen y Exportar */}
-          <div className="mb-4 p-4 bg-mint-100 dark:bg-teal-800 rounded-lg flex justify-between items-center flex-wrap gap-4">
+          <div className="mb-4 p-4 bg-teal-50 dark:bg-teal-800 rounded-lg flex justify-between items-center flex-wrap gap-4">
             <p className="text-lg text-teal-900 dark:text-white">
-              <span className="font-semibold">Total:</span> ${totalAmount.toFixed(2)} 
-              <span className="text-teal-700 dark:text-teal-200 ml-4">({filteredTransactions.length} transacciones)</span>
+              <span className="font-semibold">Total:</span> ${totalAmount.toFixed(2)}
+              <span className="text-teal-700 dark:text-teal-200 ml-4">
+                ({filteredTransactions.length} transacciones)
+              </span>
             </p>
-            <Button 
-              onClick={handleExport} 
-              disabled={!canExportCSV}
-              className={canExportCSV ? "bg-teal-700 hover:bg-teal-800 text-white" : "bg-gray-400 cursor-not-allowed"}
+            <Button
+              onClick={handleExport}
+              className="bg-teal-700 hover:bg-teal-800 text-white"
             >
-              📄 Exportar CSV
+              {canExportCSV ? '📄 Exportar CSV' : '🔒 Exportar CSV'}
             </Button>
           </div>
 
-          {/* Tabla */}
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -207,7 +249,9 @@ export default function TransactionsPage() {
                 {filteredTransactions.map((transaction) => (
                   <TableRow key={transaction.id}>
                     <TableCell>
-                      {new Date(transaction.date).toLocaleDateString('es-MX')}
+                      {parseTransactionLocalDate(transaction.date).toLocaleDateString(
+                        'es-MX'
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -258,7 +302,7 @@ export default function TransactionsPage() {
             </div>
           )}
         </div>
-        
+
         <ConfirmDialog
           open={deleteId !== null}
           onOpenChange={(open) => !open && setDeleteId(null)}
@@ -267,7 +311,6 @@ export default function TransactionsPage() {
           description="Esta acción no se puede deshacer."
         />
 
-        {/* Modal de Edición */}
         {editingTransaction && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <div className="bg-card p-6 rounded-lg max-w-md w-full mx-4">
@@ -277,6 +320,7 @@ export default function TransactionsPage() {
                   <label className="text-sm font-medium">Monto</label>
                   <Input
                     type="number"
+                    min="0.01"
                     step="0.01"
                     value={editAmount}
                     onChange={(e) => setEditAmount(e.target.value)}
@@ -298,7 +342,9 @@ export default function TransactionsPage() {
                   >
                     <option value="">Sin categoría</option>
                     {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -311,19 +357,20 @@ export default function TransactionsPage() {
                   />
                 </div>
                 <div className="flex gap-2 justify-end">
-                  <Button variant="outline" onClick={() => setEditingTransaction(null)}>
+                  <Button
+                    variant="outline"
+                    onClick={() => setEditingTransaction(null)}
+                  >
                     Cancelar
                   </Button>
-                  <Button onClick={handleUpdate}>
-                    Guardar
-                  </Button>
+                  <Button onClick={handleUpdate}>Guardar</Button>
                 </div>
               </div>
             </div>
           </div>
         )}
       </div>
-      
+
       <UpgradeModal
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}

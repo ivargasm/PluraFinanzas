@@ -1,21 +1,34 @@
 "use client";
+
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "../store/Store";
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
     const router = useRouter();
-    const { userAuth, userValid } = useAuthStore();
+    const { userAuth, authChecked, userValid } = useAuthStore();
 
     useEffect(() => {
+        let active = true;
         const checkAuth = async () => {
-            await userValid();
-            if (!userAuth) {
-                router.push("/auth/login");
+            const ok = await userValid();
+            if (active && !ok) {
+                router.replace("/auth/login");
             }
         };
         checkAuth();
-    }, [userAuth, router, userValid]);
+        return () => {
+            active = false;
+        };
+    }, [router, userValid]);
 
-    return userAuth ? children : null;
+    if (!authChecked) {
+        return (
+            <div className="min-h-screen flex items-center justify-center">
+                <span className="text-muted-foreground text-sm">Verificando sesión...</span>
+            </div>
+        );
+    }
+
+    return userAuth ? <>{children}</> : null;
 }

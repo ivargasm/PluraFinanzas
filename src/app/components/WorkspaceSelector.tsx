@@ -1,15 +1,15 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useWorkspaceStore } from '../store/workspaceStore';
 import { useAuthStore } from '../store/Store';
 import { useDataStore } from '../store/dataStore';
-import { useEffect } from 'react';
 import PlanBadge from './PlanBadge';
 
 export default function WorkspaceSelector() {
   const { workspaces, currentWorkspace, setCurrentWorkspace, fetchWorkspaces } = useWorkspaceStore();
   const { user } = useAuthStore();
-  const { fetchCategories, fetchTransactions, dateFilter } = useDataStore();
+  const { fetchCategories, fetchTransactions, clearWorkspaceData, dateFilter } = useDataStore();
 
   useEffect(() => {
     fetchWorkspaces();
@@ -18,12 +18,20 @@ export default function WorkspaceSelector() {
   useEffect(() => {
     if (currentWorkspace) {
       fetchCategories(currentWorkspace.id);
-      fetchTransactions(currentWorkspace.id, dateFilter.start || undefined, dateFilter.end || undefined);
+      fetchTransactions(
+        currentWorkspace.id,
+        dateFilter.start || undefined,
+        dateFilter.end || undefined
+      );
     }
-  }, [currentWorkspace, fetchCategories, fetchTransactions, dateFilter.start, dateFilter.end]);
+  }, [currentWorkspace?.id, fetchCategories, fetchTransactions, dateFilter.start, dateFilter.end]);
 
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const workspace = workspaces.find(w => w.id === parseInt(e.target.value));
+    const selectedId = parseInt(e.target.value, 10);
+    if (currentWorkspace?.id !== selectedId) {
+      clearWorkspaceData();
+    }
+    const workspace = workspaces.find((w) => w.id === selectedId);
     setCurrentWorkspace(workspace || null);
   };
 
@@ -44,7 +52,10 @@ export default function WorkspaceSelector() {
       {currentWorkspace && (
         <div className="flex gap-2 flex-wrap w-full md:w-auto">
           <div className="hidden sm:block">
-            <PlanBadge plan={(user?.plan as 'free' | 'premium') || "free"} showUpgradeButton={false} />
+            <PlanBadge
+              plan={(user?.plan as 'free' | 'premium') || 'free'}
+              showUpgradeButton={false}
+            />
           </div>
           {currentWorkspace.plan === 'premium' && (
             <span className="px-2 py-1 bg-amber-100 text-amber-800 text-xs rounded-full font-medium whitespace-nowrap">

@@ -1,13 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import Navbar from './components/navbar';
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-700 to-teal-900">
-      <Navbar />
-
+    <div className="min-h-screen bg-gradient-to-br from-teal-700 to-teal-900 pt-16">
       {/* Hero Section */}
       <section className="py-20">
         <div className="max-w-7xl mx-auto px-6">
@@ -92,9 +89,9 @@ export default function LandingPage() {
                 <p className="text-4xl font-bold text-teal-900">$0 <span className="text-lg text-gray-500">/mes</span></p>
               </div>
               <ul className="space-y-2 text-gray-700 mb-6">
-                <li>• Gastos personales</li>
-                <li>• 1 Workspace</li>
-                <li>• Registros por chat</li>
+                <li>• Gastos personales y compartidos</li>
+                <li>• Hasta 2 Workspaces</li>
+                <li>• Categorías personalizables</li>
               </ul>
               <div className="bg-gray-100 rounded-lg p-4">
                 <div className="text-xs text-gray-500">Preview</div>
@@ -119,13 +116,16 @@ export default function LandingPage() {
               <div className="bg-white rounded-xl p-4 mt-4">
                 <div className="text-xs text-gray-500">Registrado automáticamente</div>
               </div>
-              <button className="w-full mt-6 bg-coral-500 hover:bg-coral-600 text-white py-3 rounded-lg font-medium transition">
+              <Link
+                href="/auth/register"
+                className="block text-center w-full mt-6 bg-coral-500 hover:bg-coral-600 text-white py-3 rounded-lg font-medium transition"
+              >
                 Registro por Chat
-              </button>
+              </Link>
             </div>
 
             {/* Feature 3 */}
-            <div className="bg-white rounded-2xl p-8 shadow-lg hover:shadow-xl transition border-2 border-coral-400">
+            <div id="precios" className="bg-white rounded-2xl p-8 shadow-lg hover:shadow-xl transition border-2 border-coral-400">
               <div className="inline-block bg-coral-500 text-white text-xs px-3 py-1 rounded-full mb-4">
                 POPULAR
               </div>
@@ -137,12 +137,15 @@ export default function LandingPage() {
               <ul className="space-y-2 text-gray-700 mb-6">
                 <li>• Gastos ilimitados</li>
                 <li>• Workspaces ilimitados</li>
-                <li>• Dashboard alimentado</li>
-                <li>• Soporte prioritario</li>
+                <li>• Bot de Telegram + OCR de tickets</li>
+                <li>• Reportes e Insights avanzados</li>
               </ul>
-              <button className="w-full bg-coral-500 hover:bg-coral-600 text-white py-3 rounded-lg font-medium transition">
-                Empezar Prueba Gratis
-              </button>
+              <Link
+                href="/pricing"
+                className="block text-center w-full bg-coral-500 hover:bg-coral-600 text-white py-3 rounded-lg font-medium transition"
+              >
+                Ver Plan Premium
+              </Link>
             </div>
           </div>
         </div>

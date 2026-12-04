@@ -25,6 +25,10 @@ export default function MemberManager() {
   const [email, setEmail] = useState('');
   const [open, setOpen] = useState(false);
 
+  const isFreePlanWorkspace =
+    user?.plan !== 'premium' && currentWorkspace?.plan !== 'premium';
+  const isLimitReached = isFreePlanWorkspace && members.length >= 2;
+
   const loadMembers = useCallback(async () => {
     if (!currentWorkspace) return;
     try {
@@ -43,24 +47,23 @@ export default function MemberManager() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentWorkspace || !email) return;
+    if (!currentWorkspace || !email.trim()) return;
 
-    // Validar límite de miembros para plan Free
-    if (user?.plan === 'free') {
-      if (members.length >= 2) {
-        toast.error('Plan Free permite máximo 2 miembros. Actualiza a Premium para agregar más.');
-        return;
-      }
+    if (isLimitReached) {
+      toast.error(
+        'Plan Free permite máximo 2 miembros. Actualiza a Premium para agregar más.'
+      );
+      return;
     }
 
     try {
-      const result = await addWorkspaceMember(API_URL, currentWorkspace.id, email);
+      const result = await addWorkspaceMember(API_URL, currentWorkspace.id, email.trim());
       setEmail('');
       loadMembers();
       toast.success(result.message || 'Invitación enviada exitosamente');
     } catch (error: unknown) {
-      console.error('Error adding member:', error);
-      const errorMsg = error instanceof Error ? error.message : 'Error al enviar invitación';
+      const errorMsg =
+        error instanceof Error ? error.message : 'Error al enviar invitación';
       toast.error(errorMsg);
     }
   };
@@ -70,16 +73,20 @@ export default function MemberManager() {
     try {
       await removeWorkspaceMember(API_URL, currentWorkspace.id, userId);
       loadMembers();
+      toast.success('Miembro eliminado');
     } catch (error) {
-      console.error('Error removing member:', error);
-      alert('Error al eliminar miembro.');
+      toast.error(
+        error instanceof Error ? error.message : 'Error al eliminar miembro'
+      );
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="text-xs md:text-sm hover:text-info">👥 <span className=" md:inline">Miembros</span></Button>
+        <Button variant="outline" size="sm" className="text-xs md:text-sm hover:text-info">
+          👥 <span className="md:inline">Miembros</span>
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
@@ -93,19 +100,16 @@ export default function MemberManager() {
                 placeholder="Email del usuario a invitar"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={user?.plan === 'free' && members.length >= 2}
+                disabled={isLimitReached}
               />
-              <Button 
-                type="submit"
-                disabled={user?.plan === 'free' && members.length >= 2}
-              >
+              <Button type="submit" disabled={isLimitReached}>
                 Invitar
               </Button>
             </div>
             <p className="text-xs text-gray-500">
               Si el usuario no tiene cuenta, recibirá un email para registrarse y unirse automáticamente.
             </p>
-            {user?.plan === 'free' && members.length >= 2 && (
+            {isLimitReached && (
               <p className="text-xs text-red-600 font-semibold">
                 ⚠️ Límite alcanzado: Plan Free permite máximo 2 miembros. Actualiza a Premium para agregar más.
               </p>
@@ -114,14 +118,21 @@ export default function MemberManager() {
           <div className="space-y-2">
             <h4 className="font-semibold">Miembros actuales:</h4>
             {members.map((member) => (
-              <div key={member.user_id} className="flex justify-between items-center p-3 border rounded">
+              <div
+                key={member.user_id}
+                className="flex justify-between items-center p-3 border rounded"
+              >
                 <div>
                   <p className="font-medium">{member.username}</p>
-                  <p className="text-sm text-gray-600">{member.email}</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{member.email}</p>
                   <p className="text-xs text-gray-500">Rol: {member.role}</p>
                 </div>
                 {member.role !== 'owner' && (
-                  <Button variant="destructive" size="sm" onClick={() => handleRemove(member.user_id)}>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => handleRemove(member.user_id)}
+                  >
                     Eliminar
                   </Button>
                 )}

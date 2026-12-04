@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { toast } from 'sonner';
 
 export default function WorkspaceSettings() {
   const { currentWorkspace, fetchWorkspaces } = useWorkspaceStore();
@@ -27,22 +28,26 @@ export default function WorkspaceSettings() {
     if (!currentWorkspace) return;
 
     try {
+      const parsedBudget = budget.trim() !== '' ? parseFloat(budget) : undefined;
       await updateWorkspace(API_URL, currentWorkspace.id, {
-        name,
-        monthly_budget: budget ? parseFloat(budget) : undefined,
+        name: name.trim(),
+        monthly_budget: parsedBudget,
       });
+      await fetchWorkspaces();
       setOpen(false);
-      fetchWorkspaces();
+      toast.success('Configuración del workspace actualizada');
     } catch (error) {
-      console.error('Error updating workspace:', error);
-      alert('Error al actualizar workspace.');
+      const msg = error instanceof Error ? error.message : 'Error al actualizar workspace';
+      toast.error(msg);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="text-xs md:text-sm hover:text-info">⚙️ <span className=" md:inline">Config</span></Button>
+        <Button variant="outline" size="sm" className="text-xs md:text-sm hover:text-info">
+          ⚙️ <span className="md:inline">Config</span>
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -61,13 +66,14 @@ export default function WorkspaceSettings() {
             <Label>Presupuesto Mensual</Label>
             <Input
               type="number"
+              min="0"
               step="0.01"
               placeholder="Opcional"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
             />
             <p className="text-xs text-gray-500 mt-1">
-              Define un presupuesto mensual para análisis futuros
+              Define un presupuesto mensual para control y alertas de gasto
             </p>
           </div>
           <Button type="submit">Guardar Cambios</Button>

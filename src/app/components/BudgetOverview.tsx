@@ -2,24 +2,22 @@
 
 import { useState, useMemo } from 'react';
 import { useWorkspaceStore } from '../store/workspaceStore';
-import { useDataStore } from '../store/dataStore';
+import { useDataStore, parseTransactionLocalDate } from '../store/dataStore';
 import { Button } from '@/components/ui/button';
 
 type ViewPeriod = 'weekly' | 'biweekly' | 'monthly';
 
 export default function BudgetOverview() {
   const { currentWorkspace } = useWorkspaceStore();
-  const { transactions } = useDataStore();
+  const { currentMonthTransactions } = useDataStore();
   const [viewPeriod, setViewPeriod] = useState<ViewPeriod>('monthly');
 
   const monthlyBudget = currentWorkspace?.monthly_budget || 0;
-  const monthlySpent = transactions.reduce((sum, t) => sum + t.amount, 0);
 
   const { budget, spent, label } = useMemo(() => {
     const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    const daysInMonth = endOfMonth.getDate();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
     const currentDay = now.getDate();
 
     if (viewPeriod === 'weekly') {
@@ -28,47 +26,63 @@ export default function BudgetOverview() {
       const startOfWeek = new Date(now);
       startOfWeek.setDate(now.getDate() - dayOfWeek);
       startOfWeek.setHours(0, 0, 0, 0);
-      
-      const weekSpent = transactions
-        .filter(t => new Date(t.date) >= startOfWeek)
+
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 6);
+      endOfWeek.setHours(23, 59, 59, 999);
+
+      const weekSpent = currentMonthTransactions
+        .filter((t) => {
+          const txDate = parseTransactionLocalDate(t.date);
+          return txDate >= startOfWeek && txDate <= endOfWeek;
+        })
         .reduce((sum, t) => sum + t.amount, 0);
 
       return {
         budget: weekBudget,
         spent: weekSpent,
         label: 'Semanal',
-        daysInPeriod: 7
       };
     }
 
     if (viewPeriod === 'biweekly') {
       const biweeklyBudget = monthlyBudget / 2;
       const isFirstHalf = currentDay <= 15;
-      const startDate = isFirstHalf ? startOfMonth : new Date(now.getFullYear(), now.getMonth(), 16);
-      
-      const biweeklySpent = transactions
-        .filter(t => new Date(t.date) >= startDate)
+      const startDate = isFirstHalf
+        ? startOfMonth
+        : new Date(now.getFullYear(), now.getMonth(), 16, 0, 0, 0, 0);
+      const endDate = isFirstHalf
+        ? new Date(now.getFullYear(), now.getMonth(), 15, 23, 59, 59, 999)
+        : endOfMonth;
+
+      const biweeklySpent = currentMonthTransactions
+        .filter((t) => {
+          const txDate = parseTransactionLocalDate(t.date);
+          return txDate >= startDate && txDate <= endDate;
+        })
         .reduce((sum, t) => sum + t.amount, 0);
 
       return {
         budget: biweeklyBudget,
         spent: biweeklySpent,
         label: isFirstHalf ? 'Quincenal (1ra)' : 'Quincenal (2da)',
-        daysInPeriod: 15
       };
     }
+
+    const monthlySpent = currentMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
 
     return {
       budget: monthlyBudget,
       spent: monthlySpent,
       label: 'Mensual',
-      daysInPeriod: daysInMonth
     };
-  }, [viewPeriod, transactions, monthlyBudget, monthlySpent]);
+  }, [viewPeriod, currentMonthTransactions, monthlyBudget]);
 
-  if (!currentWorkspace?.monthly_budget) return null;
+  if (!currentWorkspace?.monthly_budget || currentWorkspace.monthly_budget <= 0) {
+    return null;
+  }
 
-  const percentage = (spent / budget) * 100;
+  const percentage = budget > 0 ? (spent / budget) * 100 : 0;
   const remaining = budget - spent;
 
   const getColorClass = () => {
@@ -133,7 +147,9 @@ export default function BudgetOverview() {
             style={{ width: `${Math.min(percentage, 100)}%` }}
           ></div>
         </div>
-        <p className="text-sm text-muted-foreground text-center">{percentage.toFixed(1)}% del presupuesto</p>
+        <p className="text-sm text-muted-foreground text-center">
+          {percentage.toFixed(1)}% del presupuesto
+        </p>
         {viewPeriod !== 'monthly' && (
           <p className="text-xs text-muted-foreground text-center mt-1">
             Presupuesto mensual: ${monthlyBudget.toFixed(2)}

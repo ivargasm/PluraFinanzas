@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { API_URL } from '../lib/constants';
+import { cancelSubscription } from '../lib/api';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,22 +34,10 @@ export default function ProfilePage() {
   const handleCancelSubscription = async () => {
     setCancelLoading(true);
     try {
-      const res = await fetch(`${API_URL}/payments/cancel-subscription`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.detail || 'Error al cancelar suscripción');
-      }
-
-      toast.success('✅ Suscripción cancelada');
-      // Refrescar datos del usuario para actualizar el estado
+      await cancelSubscription(API_URL);
+      toast.success('✅ Suscripción marcada para cancelación al final del periodo');
       setTimeout(() => userValid(), 1000);
     } catch (error) {
-      console.error('Error:', error);
       toast.error((error as Error).message || 'Error al cancelar suscripción');
     } finally {
       setCancelLoading(false);

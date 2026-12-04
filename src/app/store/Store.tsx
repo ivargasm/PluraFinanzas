@@ -1,63 +1,90 @@
 import { create } from 'zustand';
-import { login, fetchUser, logout, register } from "../lib/api";
+import { login, fetchUser, logout, register } from '../lib/api';
 import { API_URL } from '../lib/constants';
 
-interface AuthState {
-    user: { id: string; username: string; email: string; role: string; plan: string; subscription_status?: string; subscription_id?: string; subscription_ends_at?: string; stripe_customer_id?: string } | null;
-    setUser: (user: AuthState['user']) => void;
-    logout: () => void;
-    url: string;
-    loginUser: (email: string, password: string, ur: string) => Promise<void>;
-    userAuth: boolean
-    userValid: () => Promise<void>;
-    registerUser: (username: string, email: string, password: string, invitationToken?: string | null) => Promise<boolean>;
+export interface AuthUser {
+    id: number | string;
+    username: string;
+    email: string;
+    role: string;
+    plan: 'free' | 'premium' | string;
+    subscription_status?: string;
+    subscription_id?: string;
+    subscription_ends_at?: string;
+    stripe_customer_id?: string;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+interface AuthState {
+    user: AuthUser | null;
+    userAuth: boolean;
+    authChecked: boolean;
+    url: string;
+    setUser: (user: AuthUser | null) => void;
+    loginUser: (email: string, password: string) => Promise<void>;
+    userValid: () => Promise<boolean>;
+    logout: () => Promise<void>;
+    registerUser: (
+        username: string,
+        email: string,
+        password: string,
+        invitationToken?: string | null
+    ) => Promise<{ ok: boolean; error?: string }>;
+}
+
+export const useAuthStore = create<AuthState>((set, get) => ({
     user: null,
     userAuth: false,
+    authChecked: false,
     url: API_URL,
     setUser: (user) => set({ user }),
     loginUser: async (email, password) => {
-        const data = await login(email, password, useAuthStore.getState().url);
-        if (!data) {
-            return;
+        await login(email, password, get().url);
+        const userData = await fetchUser(get().url);
+        if (!userData) {
+            throw new Error('No se pudo obtener la sesión del usuario');
         }
-        const user_data = await fetchUser(useAuthStore.getState().url)
-        if (!user_data) {
-            return;
-        }
-        set({ userAuth: true });
-        set({ user: user_data });
+        set({ userAuth: true, user: userData, authChecked: true });
     },
     userValid: async () => {
-        const data = await fetchUser(useAuthStore.getState().url);
+        const data = await fetchUser(get().url);
         if (!data) {
-            set({ userAuth: false, user: null });  // Asegurar que se limpie el estado
-            return;
+            set({ userAuth: false, user: null, authChecked: true });
+            return false;
         }
-        set({ userAuth: true, user: data });
+        set({ userAuth: true, user: data, authChecked: true });
+        return true;
     },
-    // 📌 Cerrar sesión
     logout: async () => {
         try {
-            const data = await logout(useAuthStore.getState().url);
-            if (!data) {
-                return;
-            }
-            set({ user: null, userAuth: false });
-            // Redirigir a la página de login
-            window.location.href = "/auth/login";
+            await logout(get().url);
         } catch (error) {
-            console.error("Error al cerrar sesión", error);
+            console.error('Error al cerrar sesión', error);
+        } finally {
+            set({ user: null, userAuth: false, authChecked: true });
+            if (typeof window !== 'undefined') {
+                window.location.href = '/auth/login';
+            }
         }
     },
     registerUser: async (username, email, password, invitationToken) => {
-        const success = await register(username, email, password, useAuthStore.getState().url, invitationToken);
-        if (!success) {
-            return false;
+        try {
+            await register(username, email, password, get().url, invitationToken);
+            return { ok: true };
+        } catch (error) {
+            return {
+                ok: false,
+                error: error instanceof Error ? error.message : 'Error al registrar usuario',
+            };
         }
-        return success;
     },
-
 }));
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('plura:unauthorized', () => {
+        const currentPath = window.location.pathname;
+        useAuthStore.setState({ user: null, userAuth: false, authChecked: true });
+        if (!currentPath.startsWith('/auth/')) {
+            window.location.href = '/auth/login';
+        }
+    });
+}
