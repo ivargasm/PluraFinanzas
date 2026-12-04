@@ -73,8 +73,8 @@ export default function TransactionsPage() {
         dateFilter.end || undefined
       );
       toast.success('Transacción eliminada');
-    } catch {
-      toast.error('Error al eliminar transacción');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error al eliminar transacción');
     } finally {
       setDeleteId(null);
     }

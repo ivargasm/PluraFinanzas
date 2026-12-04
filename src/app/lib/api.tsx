@@ -201,7 +201,10 @@ export async function deleteTransaction(url: string, transactionId: number) {
     const res = await authFetch(`${url}/transactions/${transactionId}`, {
         method: 'DELETE',
     });
-    if (!res.ok) throw new Error('Error al eliminar transacción');
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al eliminar transacción');
+    }
     return res.json();
 }
 
