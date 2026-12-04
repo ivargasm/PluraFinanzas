@@ -15,16 +15,18 @@ export default function WorkspaceSelector() {
     fetchWorkspaces();
   }, [fetchWorkspaces]);
 
+  const currentWorkspaceId = currentWorkspace?.id;
+
   useEffect(() => {
-    if (currentWorkspace) {
-      fetchCategories(currentWorkspace.id);
+    if (currentWorkspaceId) {
+      fetchCategories(currentWorkspaceId);
       fetchTransactions(
-        currentWorkspace.id,
+        currentWorkspaceId,
         dateFilter.start || undefined,
         dateFilter.end || undefined
       );
     }
-  }, [currentWorkspace?.id, fetchCategories, fetchTransactions, dateFilter.start, dateFilter.end]);
+  }, [currentWorkspaceId, fetchCategories, fetchTransactions, dateFilter.start, dateFilter.end]);
 
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const selectedId = parseInt(e.target.value, 10);

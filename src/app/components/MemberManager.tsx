@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useWorkspaceStore } from '../store/workspaceStore';
 import { useAuthStore } from '../store/Store';
 import { getWorkspaceMembers, addWorkspaceMember, removeWorkspaceMember } from '../lib/api';
@@ -39,11 +39,12 @@ export default function MemberManager() {
     }
   }, [currentWorkspace]);
 
-  useEffect(() => {
-    if (open && currentWorkspace) {
-      loadMembers();
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen && currentWorkspace) {
+      void loadMembers();
     }
-  }, [open, currentWorkspace, loadMembers]);
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,7 +83,7 @@ export default function MemberManager() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="text-xs md:text-sm hover:text-info">
           👥 <span className="md:inline">Miembros</span>

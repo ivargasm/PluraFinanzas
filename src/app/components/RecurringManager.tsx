@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useWorkspaceStore } from '../store/workspaceStore';
 import { useDataStore } from '../store/dataStore';
 import { getRecurringTransactions, createRecurringTransaction, toggleRecurringTransaction, deleteRecurringTransaction, generateRecurringForMonth, generateSingleRecurring, getRecurringStatus } from '../lib/api';
@@ -57,11 +57,12 @@ export default function RecurringManager() {
     }
   }, [currentWorkspace]);
 
-  useEffect(() => {
-    if (open && currentWorkspace) {
-      loadRecurrings();
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen && currentWorkspace) {
+      void loadRecurrings();
     }
-  }, [open, currentWorkspace, loadRecurrings]);
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,7 +203,7 @@ export default function RecurringManager() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className='text-xs md:text-sm hover:text-info'>📅 <span className=' md:inline'>Gastos Fijos</span></Button>
       </DialogTrigger>

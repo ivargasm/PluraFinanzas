@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useWorkspaceStore } from '../store/workspaceStore';
 import { updateWorkspace } from '../lib/api';
 import { API_URL } from '../lib/constants';
@@ -16,12 +16,13 @@ export default function WorkspaceSettings() {
   const [budget, setBudget] = useState('');
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    if (currentWorkspace) {
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen && currentWorkspace) {
       setName(currentWorkspace.name);
       setBudget(currentWorkspace.monthly_budget?.toString() || '');
     }
-  }, [currentWorkspace]);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +44,7 @@ export default function WorkspaceSettings() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="text-xs md:text-sm hover:text-info">
           ⚙️ <span className="md:inline">Config</span>

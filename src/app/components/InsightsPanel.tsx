@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useWorkspaceStore } from '../store/workspaceStore';
 import { useAuthStore } from '../store/Store';
 import { API_URL } from '../lib/constants';
@@ -124,11 +124,12 @@ export default function InsightsPanel() {
     }
   };
 
-  useEffect(() => {
-    if (open && currentWorkspace) {
-      loadInsights();
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen && currentWorkspace) {
+      void loadInsights();
     }
-  }, [open, currentWorkspace, loadInsights]);
+  };
 
   const unreadCount = insights.filter((i) => !i.is_read).length;
 
@@ -162,7 +163,7 @@ export default function InsightsPanel() {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogTrigger asChild>
           <Button variant="outline" className="relative hover:text-info">
             🔔 Sugerencias

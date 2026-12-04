@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import ProtectedRoute from "@/app/components/ProtectedRoutes";
 import WorkspaceSelector from "@/app/components/WorkspaceSelector";
@@ -69,56 +69,60 @@ function ReportsContent() {
     const { dateFilter } = useDataStore();
     const [summary, setSummary] = useState<ReportSummary | null>(null);
     const [monthlyTrend, setMonthlyTrend] = useState<MonthlyData[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [loadedKey, setLoadedKey] = useState<string | null>(null);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [isPremiumBlocked, setIsPremiumBlocked] = useState(false);
-    const reqCounter = useRef(0);
 
-    const loadReports = useCallback(async () => {
-        if (!currentWorkspace) {
-            setLoading(false);
-            return;
-        }
-
-        const reqId = ++reqCounter.current;
-        const targetWorkspaceId = currentWorkspace.id;
-        setLoading(true);
-
-        try {
-            const [summaryData, trendData] = await Promise.all([
-                getReportSummary(
-                    API_URL,
-                    targetWorkspaceId,
-                    dateFilter.start || undefined,
-                    dateFilter.end || undefined
-                ),
-                getMonthlyTrend(API_URL, targetWorkspaceId, 6),
-            ]);
-
-            if (reqId !== reqCounter.current) return;
-            setSummary(summaryData);
-            setMonthlyTrend(trendData);
-            setIsPremiumBlocked(false);
-        } catch (error) {
-            if (reqId !== reqCounter.current) return;
-            if ((error as Error & { status?: number })?.status === 403) {
-                setIsPremiumBlocked(true);
-                setShowUpgradeModal(true);
-                setSummary(null);
-                setMonthlyTrend([]);
-            } else {
-                console.error("Error al cargar reportes:", error);
-            }
-        } finally {
-            if (reqId === reqCounter.current) {
-                setLoading(false);
-            }
-        }
-    }, [currentWorkspace, dateFilter.start, dateFilter.end]);
+    const requestKey = currentWorkspace
+        ? `${currentWorkspace.id}:${dateFilter.start}:${dateFilter.end}`
+        : null;
+    const loading = Boolean(requestKey && loadedKey !== requestKey);
 
     useEffect(() => {
-        loadReports();
-    }, [loadReports]);
+        if (!currentWorkspace || !requestKey) return;
+
+        let cancelled = false;
+        const targetWorkspaceId = currentWorkspace.id;
+
+        const fetchReports = async () => {
+            try {
+                const [summaryData, trendData] = await Promise.all([
+                    getReportSummary(
+                        API_URL,
+                        targetWorkspaceId,
+                        dateFilter.start || undefined,
+                        dateFilter.end || undefined
+                    ),
+                    getMonthlyTrend(API_URL, targetWorkspaceId, 6),
+                ]);
+
+                if (cancelled) return;
+                setSummary(summaryData);
+                setMonthlyTrend(trendData);
+                setIsPremiumBlocked(false);
+            } catch (error) {
+                if (cancelled) return;
+                if ((error as Error & { status?: number })?.status === 403) {
+                    setIsPremiumBlocked(true);
+                    setShowUpgradeModal(true);
+                    setSummary(null);
+                    setMonthlyTrend([]);
+                } else {
+                    console.error("Error al cargar reportes:", error);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadedKey(requestKey);
+                }
+            }
+        };
+
+        void fetchReports();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [currentWorkspace, dateFilter.start, dateFilter.end, requestKey]);
 
     return (
         <div className="min-h-screen bg-background pt-20">
