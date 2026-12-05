@@ -6,14 +6,24 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
 import { useAuthStore } from "../store/Store";
+import { useWorkspaceStore } from "../store/workspaceStore";
+import { useDataStore } from "../store/dataStore";
 import ProtectedRoute from "../components/ProtectedRoutes";
 import { AppShell, useAppShell } from "../components/AppShell";
 import { API_URL } from "../lib/constants";
-import { cancelSubscription, changePassword } from "../lib/api";
+import { cancelSubscription, changePassword, deleteAccount } from "../lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,14 +47,23 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function ProfileInner() {
-  const { user, userValid, logout, setSessionExpiresAt } = useAuthStore();
+  const { user, userValid, logout, setSessionExpiresAt, setUser } = useAuthStore();
+  const { resetWorkspaces } = useWorkspaceStore();
+  const { clearWorkspaceData } = useDataStore();
   const { openTelegram } = useAppShell();
   const router = useRouter();
   const [cancelLoading, setCancelLoading] = useState(false);
+
+  // Delete account modal state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteAck, setDeleteAck] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   // Change password form state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -126,6 +145,36 @@ function ProfileInner() {
       );
     } finally {
       setCancelLoading(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteAck) {
+      toast.error("Debes confirmar que entiendes que esta acción es irreversible.");
+      return;
+    }
+    if (!deletePassword) {
+      toast.error("Ingresa tu contraseña actual para confirmar.");
+      return;
+    }
+
+    setDeletingAccount(true);
+    try {
+      await deleteAccount(API_URL, deletePassword);
+      clearWorkspaceData();
+      resetWorkspaces();
+      setUser(null);
+      useAuthStore.setState({ userAuth: false, authChecked: true, sessionExpiresAt: null });
+      setDeleteDialogOpen(false);
+      toast.success("Tu cuenta y tus datos han sido eliminados permanentemente.");
+      router.replace("/");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "No se pudo eliminar la cuenta"
+      );
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -573,6 +622,124 @@ function ProfileInner() {
               <Send className="w-4 h-4" />
               Vincular o administrar Bot de Telegram
             </Button>
+          </div>
+
+          {/* Danger Zone: Delete Account */}
+          <div className="p-6 rounded-2xl border border-warm-coral/35 bg-card shadow-xs space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-coral-tint text-coral-ink flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-display font-bold text-foreground">
+                  Zona de peligro
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                  Elimina permanentemente tu cuenta, tus workspaces propios y tus datos personales. Si cuentas con Plan Premium activo, tu suscripción en Stripe se cancelará de inmediato para evitar cobros futuros.
+                </p>
+              </div>
+            </div>
+
+            <Dialog
+              open={deleteDialogOpen}
+              onOpenChange={(next) => {
+                setDeleteDialogOpen(next);
+                if (!next) {
+                  setDeletePassword("");
+                  setDeleteAck(false);
+                }
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-warm-coral border-warm-coral/40 hover:bg-coral-tint hover:text-coral-ink"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Eliminar mi cuenta permanentemente
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md bg-card border-border">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-lg font-display font-bold text-foreground">
+                    <AlertTriangle className="w-5 h-5 text-warm-coral" />
+                    ¿Eliminar tu cuenta permanentemente?
+                  </DialogTitle>
+                  <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
+                    Esta acción es irreversible y cancelará de inmediato cualquier suscripción activa en Stripe.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={handleDeleteAccount} className="space-y-4 mt-2">
+                  <div className="p-3.5 rounded-xl bg-coral-tint/50 border border-warm-coral/30 text-xs text-foreground space-y-1">
+                    <p className="font-semibold text-coral-ink">
+                      Se eliminará permanentemente:
+                    </p>
+                    <ul className="list-disc list-inside space-y-0.5 text-muted-foreground">
+                      <li>Tu cuenta, credenciales y vinculación con Telegram</li>
+                      <li>Todos los workspaces de los que seas propietario y sus transacciones</li>
+                      <li>Tus gastos, gastos fijos y membresías en espacios compartidos</li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="delete-account-password"
+                      className="text-xs font-semibold"
+                    >
+                      Confirma con tu contraseña actual
+                    </Label>
+                    <Input
+                      id="delete-account-password"
+                      type="password"
+                      placeholder="Ingresa tu contraseña"
+                      value={deletePassword}
+                      onChange={(e) => setDeletePassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                    />
+                  </div>
+
+                  <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={deleteAck}
+                      onChange={(e) => setDeleteAck(e.target.checked)}
+                      className="mt-0.5 rounded border-input accent-destructive cursor-pointer"
+                    />
+                    <span>
+                      Entiendo que esta operación es permanente e irreversible y que no podré recuperar mis datos después de eliminar mi cuenta.
+                    </span>
+                  </label>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={deletingAccount}
+                      onClick={() => setDeleteDialogOpen(false)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="destructive"
+                      disabled={deletingAccount || !deleteAck || !deletePassword}
+                    >
+                      {deletingAccount ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Eliminando...
+                        </>
+                      ) : (
+                        "Eliminar cuenta"
+                      )}
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
       </div>

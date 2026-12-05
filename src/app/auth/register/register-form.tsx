@@ -271,37 +271,44 @@ export default function RegisterForm() {
             </div>
           </div>
 
-          <label
-            htmlFor="terms"
-            className="flex items-start gap-2.5 pt-1 text-xs text-muted-foreground cursor-pointer select-none"
-          >
-            <input
-              type="checkbox"
-              id="terms"
-              checked={acceptedTerms}
-              onChange={(e) => setAcceptedTerms(e.target.checked)}
-              className="mt-0.5 rounded border-input accent-primary cursor-pointer"
-            />
-            <span className="leading-relaxed">
-              Acepto los{" "}
-              <Link
-                href="/terms"
-                target="_blank"
-                className="font-semibold text-primary-teal dark:text-fresh-mint hover:underline"
-              >
-                Términos y Condiciones
-              </Link>{" "}
-              y el{" "}
-              <Link
-                href="/privacy"
-                target="_blank"
-                className="font-semibold text-primary-teal dark:text-fresh-mint hover:underline"
-              >
-                Aviso de Privacidad
-              </Link>
-              .
-            </span>
-          </label>
+          <div className="p-3 rounded-xl bg-surface-elevated/60 border border-border/70 space-y-2">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <strong className="text-foreground">Aviso de Privacidad Simplificado:</strong>{" "}
+              Ismael Vargas Martínez (Apeninos 207A, Col. Loma Bonita, C.P. 76118, Querétaro, Qro.) tratará tus datos de registro y financieros únicamente para operar PluraFinanzas. No vendemos tus datos ni realizamos marketing de terceros. Derechos ARCO en{" "}
+              <span className="font-medium text-foreground">contacto@plurafinanzas.com</span>.
+            </p>
+            <label
+              htmlFor="terms"
+              className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none"
+            >
+              <input
+                type="checkbox"
+                id="terms"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 rounded border-input accent-primary cursor-pointer"
+              />
+              <span className="leading-relaxed">
+                Otorgo mi consentimiento expreso para el tratamiento de mis datos financieros y acepto el{" "}
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  className="font-semibold text-primary-teal dark:text-fresh-mint hover:underline"
+                >
+                  Aviso de Privacidad Integral
+                </Link>{" "}
+                y los{" "}
+                <Link
+                  href="/terms"
+                  target="_blank"
+                  className="font-semibold text-primary-teal dark:text-fresh-mint hover:underline"
+                >
+                  Términos y Condiciones
+                </Link>
+                .
+              </span>
+            </label>
+          </div>
 
           <Button
             type="submit"

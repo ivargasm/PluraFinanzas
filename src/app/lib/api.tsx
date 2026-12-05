@@ -129,6 +129,19 @@ export async function changePassword(
     return data as { message: string; session_expires_at?: string };
 }
 
+export async function deleteAccount(url: string, password: string) {
+    const res = await authFetch(`${url}/auth/account`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data.detail || 'No se pudo eliminar la cuenta');
+    }
+    return data as { message: string };
+}
+
 // Workspaces
 export async function createWorkspace(url: string, name: string, monthly_budget?: number) {
     const res = await authFetch(`${url}/workspaces/`, {
@@ -158,6 +171,17 @@ export async function updateWorkspace(
         throw new Error(err.detail || 'Error al actualizar workspace');
     }
     return res.json();
+}
+
+export async function deleteWorkspace(url: string, workspaceId: number) {
+    const res = await authFetch(`${url}/workspaces/${workspaceId}`, {
+        method: 'DELETE',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data.detail || 'Error al eliminar workspace');
+    }
+    return data as { message: string };
 }
 
 export async function getWorkspaceMembers(url: string, workspaceId: number) {

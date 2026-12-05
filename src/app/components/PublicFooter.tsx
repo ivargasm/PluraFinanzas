@@ -72,10 +72,10 @@ export function PublicFooter() {
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
                 <a
-                  href="mailto:soporte@plurafinanzas.com"
+                  href="mailto:contacto@plurafinanzas.com"
                   className="hover:text-foreground transition-colors"
                 >
-                  soporte@plurafinanzas.com
+                  contacto@plurafinanzas.com
                 </a>
               </li>
               <li>

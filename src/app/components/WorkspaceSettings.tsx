@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useWorkspaceStore } from "../store/workspaceStore";
-import { updateWorkspace } from "../lib/api";
+import { useAuthStore } from "../store/Store";
+import { useDataStore } from "../store/dataStore";
+import { updateWorkspace, deleteWorkspace } from "../lib/api";
 import { API_URL } from "../lib/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +17,17 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Settings } from "lucide-react";
+import { Settings, Trash2, AlertTriangle, Loader2 } from "lucide-react";
 
 interface WorkspaceSettingsProps {
   open?: boolean;
@@ -29,15 +40,28 @@ export default function WorkspaceSettings({
   onOpenChange,
   hideTrigger = false,
 }: WorkspaceSettingsProps) {
-  const { currentWorkspace, fetchWorkspaces } = useWorkspaceStore();
+  const { currentWorkspace, fetchWorkspaces, setCurrentWorkspace } =
+    useWorkspaceStore();
+  const { user } = useAuthStore();
+  const { clearWorkspaceData } = useDataStore();
+
   const [name, setName] = useState("");
   const [budget, setBudget] = useState("");
   const [internalOpen, setInternalOpen] = useState(false);
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmName, setConfirmName] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
 
-  // Sync form fields only when dialog opens via callback or controlled open change
+  const isOwner = Boolean(
+    currentWorkspace &&
+      user &&
+      String(currentWorkspace.owner_id) === String(user.id)
+  );
+
   const syncFields = () => {
     if (currentWorkspace) {
       setName(currentWorkspace.name);
@@ -57,7 +81,10 @@ export default function WorkspaceSettings({
   const setOpen = (next: boolean) => {
     if (!isControlled) setInternalOpen(next);
     onOpenChange?.(next);
-    if (next) syncFields();
+    if (next) {
+      syncFields();
+      setConfirmName("");
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -80,6 +107,32 @@ export default function WorkspaceSettings({
     }
   };
 
+  const handleDeleteWorkspace = async () => {
+    if (!currentWorkspace || !isOwner) return;
+    if (confirmName.trim() !== currentWorkspace.name.trim()) {
+      toast.error("Escribe el nombre exacto del workspace para confirmar");
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      await deleteWorkspace(API_URL, currentWorkspace.id);
+      clearWorkspaceData();
+      setCurrentWorkspace(null);
+      await fetchWorkspaces();
+      setConfirmOpen(false);
+      setConfirmName("");
+      setOpen(false);
+      toast.success("Workspace eliminado permanentemente");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Error al eliminar workspace"
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {!hideTrigger && (
@@ -90,7 +143,7 @@ export default function WorkspaceSettings({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent className="max-w-md bg-card border-border">
+      <DialogContent className="max-w-md bg-card border-border max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg font-display font-bold text-foreground">
             Ajustes del Workspace
@@ -99,6 +152,7 @@ export default function WorkspaceSettings({
             Edita el nombre y el presupuesto mensual para alertas y proyecciones.
           </DialogDescription>
         </DialogHeader>
+
         <form onSubmit={handleSubmit} className="space-y-4 mt-2">
           <div className="space-y-1.5">
             <Label htmlFor="ws-name" className="text-xs font-semibold">
@@ -136,6 +190,97 @@ export default function WorkspaceSettings({
             <Button type="submit">Guardar cambios</Button>
           </div>
         </form>
+
+        {/* Danger Zone — Owner only */}
+        {isOwner && currentWorkspace && (
+          <div className="mt-5 pt-5 border-t border-border">
+            <div className="p-4 rounded-xl border border-warm-coral/35 bg-coral-tint/40 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-warm-coral shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-coral-ink">
+                    Zona de peligro
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    Eliminar este workspace borrará permanentemente todas sus transacciones, categorías personalizadas, gastos fijos, invitaciones y reportes.
+                  </p>
+                </div>
+              </div>
+
+              <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full text-warm-coral border-warm-coral/40 hover:bg-coral-tint hover:text-coral-ink"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Eliminar workspace
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="bg-card border-border">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2 text-foreground">
+                      <AlertTriangle className="w-5 h-5 text-warm-coral" />
+                      ¿Eliminar &quot;{currentWorkspace.name}&quot;?
+                    </AlertDialogTitle>
+                    <AlertDialogDescription className="text-xs sm:text-sm text-muted-foreground">
+                      Esta acción es permanente e irreversible. Se eliminarán todos los gastos, presupuestos, gastos fijos y miembros asociados a este workspace.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+
+                  <div className="space-y-2 py-2">
+                    <Label
+                      htmlFor="confirm-ws-name"
+                      className="text-xs font-medium text-foreground"
+                    >
+                      Escribe{" "}
+                      <span className="font-bold text-coral-ink">
+                        {currentWorkspace.name}
+                      </span>{" "}
+                      para confirmar:
+                    </Label>
+                    <Input
+                      id="confirm-ws-name"
+                      placeholder={currentWorkspace.name}
+                      value={confirmName}
+                      onChange={(e) => setConfirmName(e.target.value)}
+                      autoComplete="off"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <AlertDialogCancel
+                      disabled={deleting}
+                      onClick={() => setConfirmName("")}
+                    >
+                      Cancelar
+                    </AlertDialogCancel>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={
+                        deleting ||
+                        confirmName.trim() !== currentWorkspace.name.trim()
+                      }
+                      onClick={handleDeleteWorkspace}
+                    >
+                      {deleting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Eliminando...
+                        </>
+                      ) : (
+                        "Eliminar permanentemente"
+                      )}
+                    </Button>
+                  </div>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
