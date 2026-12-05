@@ -1,25 +1,48 @@
+"use client";
+
 import React, { useState } from "react";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import { usePremiumFeatureGuard } from "../hooks/usePremiumCheck";
 import { API_URL } from "../lib/constants";
 import UpgradeModal from "./UpgradeModal";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { Send, ExternalLink, Sparkles, CheckCircle2 } from "lucide-react";
 
-export default function TelegramLinkModal() {
+interface TelegramLinkModalProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}
+
+export default function TelegramLinkModal({
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: TelegramLinkModalProps) {
   const { currentWorkspace } = useWorkspaceStore();
   const { isPremium, checkPremium, showUpgradeModal, setShowUpgradeModal } =
     usePremiumFeatureGuard();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [telegramCode, setTelegramCode] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
 
   const handleLinkTelegram = async () => {
     if (!checkPremium()) return;
@@ -42,7 +65,7 @@ export default function TelegramLinkModal() {
         const url = new URL(rawInput);
         token = url.searchParams.get("token") || rawInput;
       } catch {
-        // El usuario pegó directamente el token
+        // Usuario pegó directamente el token
       }
 
       const params = new URLSearchParams({
@@ -61,7 +84,7 @@ export default function TelegramLinkModal() {
       }
 
       if (res.ok) {
-        toast.success("✅ Telegram vinculado exitosamente");
+        toast.success("Telegram vinculado exitosamente");
         setTelegramCode("");
         setOpen(false);
       } else {
@@ -82,51 +105,68 @@ export default function TelegramLinkModal() {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button variant="outline" className="gap-2 hover:text-info">
-            🤖 Vincular Telegram
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="max-w-md">
+        {!hideTrigger && (
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm" className="gap-2">
+              <Send className="w-4 h-4 text-primary-teal dark:text-fresh-mint" />
+              <span>Bot de Telegram</span>
+            </Button>
+          </DialogTrigger>
+        )}
+        <DialogContent className="max-w-md bg-card border-border">
           <DialogHeader>
-            <DialogTitle>🤖 Vincular Bot de Telegram</DialogTitle>
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-mint-tint text-mint-ink flex items-center justify-center">
+                <Send className="w-4 h-4" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-display font-bold text-foreground">
+                  Vincular Bot de Telegram
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  Registra gastos por chat o escanea tickets con foto en {currentWorkspace?.name}.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="p-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
-              <p className="text-sm text-blue-900 dark:text-blue-100 font-semibold mb-2">
-                Pasos:
+          <div className="space-y-4 mt-2">
+            <div className="p-4 rounded-xl border border-border bg-surface-elevated/60 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Cómo conectar en 3 pasos
               </p>
-              <ol className="list-decimal list-inside mt-2 space-y-1 text-sm text-blue-900 dark:text-blue-100">
-                <li>Abre el bot de Telegram</li>
+              <ol className="list-decimal list-inside space-y-1.5 text-sm text-foreground">
+                <li>Abre el bot oficial de PluraFinanzas en Telegram.</li>
                 <li>
-                  Escribe{" "}
-                  <code className="bg-gray-200 dark:bg-gray-700 px-2 py-0.5 rounded text-xs">
+                  Envía el comando{" "}
+                  <code className="px-1.5 py-0.5 rounded bg-background border border-border font-mono text-xs">
                     /start
                   </code>
                 </li>
-                <li>Abre el enlace que te envía el bot o pégalo aquí abajo</li>
-                <li>Haz clic en &quot;Vincular&quot;</li>
+                <li>Abre el enlace que te responde el bot o pégalo aquí abajo.</li>
               </ol>
             </div>
 
             <Button
-              className="w-full bg-blue-500 hover:bg-blue-600"
+              type="button"
+              variant="outline"
+              className="w-full"
               onClick={openTelegramBot}
             >
-              🚀 Abrir Telegram Bot
+              <ExternalLink className="w-4 h-4" />
+              Abrir @plurafinanzas_bot en Telegram
             </Button>
 
-            <div>
-              <label className="text-sm font-medium">
-                Enlace o código de vinculación:
-              </label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="tg-token" className="text-xs font-semibold">
+                Enlace o código de vinculación
+              </Label>
+              <Input
+                id="tg-token"
                 type="text"
                 value={telegramCode}
                 onChange={(e) => setTelegramCode(e.target.value)}
-                placeholder="Pega aquí el enlace enviado por el bot"
-                className="w-full mt-2 px-3 py-2 border rounded-md bg-background text-foreground placeholder:text-muted-foreground"
+                placeholder="Pega aquí el enlace o código del bot"
               />
             </div>
 
@@ -135,13 +175,17 @@ export default function TelegramLinkModal() {
               disabled={loading}
               className="w-full"
             >
-              {loading ? "Vinculando..." : "✅ Vincular"}
+              <CheckCircle2 className="w-4 h-4" />
+              {loading ? "Vinculando..." : "Vincular cuenta"}
             </Button>
 
             {!isPremium && (
-              <p className="text-xs text-amber-600 dark:text-amber-400">
-                💡 El bot de Telegram está disponible en el plan Premium.
-              </p>
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-tint text-amber-ink text-xs font-medium">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>
+                  El bot de Telegram con OCR está incluido en el Plan Premium.
+                </span>
+              </div>
             )}
           </div>
         </DialogContent>

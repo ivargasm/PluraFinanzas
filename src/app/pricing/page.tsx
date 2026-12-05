@@ -2,85 +2,66 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, X } from "lucide-react";
+import { PublicNavbar } from "../components/PublicNavbar";
+import { PublicFooter } from "../components/PublicFooter";
 import { useAuthStore } from "../store/Store";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { API_URL } from "../lib/constants";
 import { createCheckoutSession } from "../lib/api";
+import {
+  Check,
+  Minus,
+  Sparkles,
+  ShieldCheck,
+  ChevronDown,
+  ArrowRight,
+} from "lucide-react";
 
-const pricingPlans = [
-  {
-    name: "Plan Gratuito",
-    price: "$0",
-    period: "/mes",
-    description: "Perfecto para comenzar",
-    cta: "Comenzar Gratis",
-    highlighted: false,
-    features: [
-      { name: "1 Workspace", included: true },
-      { name: "2 Miembros por workspace", included: true },
-      { name: "Transacciones ilimitadas", included: true },
-      { name: "Categorías ilimitadas", included: true },
-      { name: "Bot de Telegram", included: false },
-      { name: "Reportes Avanzados", included: false },
-      { name: "Exportar a CSV", included: false },
-      { name: "Sugerencias con IA", included: false },
-      { name: "Soporte", included: true, detail: "Email" },
-    ],
-  },
-  {
-    name: "Plan Premium",
-    price: "$100 MXN",
-    period: "/mes",
-    description: "Todo lo que necesitas",
-    cta: "Actualizar a Premium",
-    highlighted: true,
-    features: [
-      { name: "Workspaces ilimitados", included: true },
-      { name: "Miembros ilimitados", included: true },
-      { name: "Transacciones ilimitadas", included: true },
-      { name: "Categorías ilimitadas", included: true },
-      { name: "Bot de Telegram", included: true },
-      { name: "Reportes Avanzados", included: true },
-      { name: "Exportar a CSV", included: true },
-      { name: "Sugerencias con IA", included: true },
-      { name: "Soporte", included: true, detail: "Prioritario" },
-    ],
-  },
+const comparisonRows = [
+  { name: "Workspaces", free: "Hasta 2", premium: "Ilimitados" },
+  { name: "Miembros por workspace", free: "Hasta 2", premium: "Ilimitados" },
+  { name: "Transacciones ilimitadas", free: true, premium: true },
+  { name: "Categorías predeterminadas y personalizadas", free: true, premium: true },
+  { name: "Presupuesto mensual y gastos fijos", free: true, premium: true },
+  { name: "Bot de Telegram + Escaneo OCR de tickets", free: false, premium: true },
+  { name: "Análisis y sugerencias de ahorro", free: false, premium: true },
+  { name: "Reportes avanzados y tendencias de 6 meses", free: false, premium: true },
+  { name: "Exportación a CSV", free: false, premium: true },
+  { name: "Soporte", free: "Email", premium: "Prioritario" },
 ];
 
 const faqItems = [
   {
-    question: "¿Puedo cambiar de plan después?",
+    question: "¿Puedo cambiar o cancelar mi plan en cualquier momento?",
     answer:
-      "Sí, puedes cambiar o cancelar tu suscripción en cualquier momento desde la configuración de tu cuenta.",
+      "Sí. Puedes cancelar tu suscripción desde tu perfil en cualquier momento y seguirás teniendo acceso Premium hasta el final de tu período facturado.",
   },
   {
     question: "¿Qué métodos de pago aceptan?",
     answer:
-      "Aceptamos tarjetas de crédito y débito (Visa, Mastercard, American Express) a través de Stripe.",
+      "Procesamos pagos de forma segura con tarjetas de crédito y débito (Visa, Mastercard, American Express) mediante Stripe.",
   },
   {
-    question: "¿Hay período de prueba?",
+    question: "¿Necesito tarjeta para empezar?",
     answer:
-      "No hay período de prueba, pero puedes comenzar con el plan gratuito sin necesidad de tarjeta de crédito.",
+      "No. Puedes crear tu cuenta gratuita con hasta 2 workspaces y 2 miembros sin ingresar ninguna tarjeta de crédito.",
   },
   {
-    question: "¿Qué pasa si cancelo mi suscripción?",
+    question: "¿Qué pasa con mis datos si cancelo Premium?",
     answer:
-      "Tu workspace pasará al plan gratuito. No perderás tus datos, pero tendrás acceso limitado a funciones premium.",
+      "Nunca pierdes tu historial ni tus transacciones. Simplemente volverás a los límites del plan gratuito hasta que decidas reactivar Premium.",
   },
   {
-    question: "¿Se puede compartir una suscripción?",
+    question: "¿Cómo funciona el modelo híbrido para workspaces compartidos?",
     answer:
-      "Cada usuario necesita su propia suscripción. Sin embargo, todos los miembros de un workspace premium pueden usar las funciones premium.",
+      "Si el dueño de un workspace tiene plan Premium, todos los miembros invitados a ese espacio desbloquean reportes, insights, Telegram y exportación CSV dentro de ese workspace sin pagar extra.",
   },
   {
-    question: "¿Hay descuentos por volumen?",
+    question: "¿El escaneo de tickets por Telegram funciona con cualquier supermercado?",
     answer:
-      "Contáctanos para hablar sobre planes empresariales y descuentos especiales.",
+      "Sí. Nuestro parser con OCR detecta los montos e ítems de tickets mexicanos y latinoamericanos y los clasifica automáticamente por categoría.",
   },
 ];
 
@@ -95,16 +76,13 @@ export default function PricingPage() {
     }
 
     if (user?.plan === "premium") {
-      toast.info("Ya tienes plan Premium");
+      toast.info("Ya tienes plan Premium activo");
       router.push("/dashboard");
       return;
     }
 
     try {
-      // Llamar a través de la API centralizada usando cookies
       const data = await createCheckoutSession(API_URL);
-      
-      // Redirigir a Stripe Checkout
       if (data.checkout_url) {
         window.location.href = data.checkout_url;
       } else {
@@ -112,213 +90,257 @@ export default function PricingPage() {
       }
     } catch (error) {
       console.error("Error:", error);
-      toast.error(error instanceof Error ? error.message : "Error al procesar el pago");
+      toast.error(
+        error instanceof Error ? error.message : "Error al procesar el pago"
+      );
     }
   };
 
   const handleGetStarted = () => {
-    if (userAuth) {
-      router.push("/dashboard");
-    } else {
-      router.push("/auth/register");
-    }
+    router.push(userAuth ? "/dashboard" : "/auth/register");
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 dark:bg-teal-950 pt-20">
-      {/* Hero Section */}
-      <section className="py-12 px-6 text-center">
-        <h1 className="text-4xl md:text-5xl font-bold text-teal-900 dark:text-white mb-4">
-          Planes Simples y Transparentes
-        </h1>
-        <p className="text-xl text-gray-600 dark:text-teal-100 mb-8 max-w-2xl mx-auto">
-          Elige el plan que mejor se adapte a tus necesidades. Sin sorpresas, sin compromisos a largo plazo.
-        </p>
-      </section>
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <PublicNavbar />
 
-      {/* Pricing Cards */}
-      <section className="py-12 px-6">
-        <div className="container mx-auto max-w-5xl">
-          <div className="grid md:grid-cols-2 gap-8 mb-12">
-            {pricingPlans.map((plan) => (
-              <Card
-                key={plan.name}
-                className={`relative flex flex-col p-8 transition-all duration-300 ${
-                  plan.highlighted
-                    ? "md:scale-105 border-2 border-coral-500 shadow-xl"
-                    : "border border-gray-200 dark:border-teal-700 hover:shadow-lg"
-                } dark:bg-teal-900`}
-              >
-                {plan.highlighted && (
-                  <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-coral-500 text-white px-4 py-1 rounded-full text-sm font-semibold">
-                    ⭐ Más Popular
-                  </div>
-                )}
+      <main className="flex-1">
+        {/* Hero */}
+        <section className="pt-14 pb-10 px-4 sm:px-6 text-center">
+          <div className="max-w-2xl mx-auto space-y-3">
+            <Badge variant="mint">
+              <Sparkles className="w-3.5 h-3.5" />
+              Sin contratos forzosos
+            </Badge>
+            <h1 className="text-3xl sm:text-5xl font-display font-bold tracking-tight text-foreground">
+              Planes simples y transparentes
+            </h1>
+            <p className="text-base sm:text-lg text-muted-foreground">
+              Empieza gratis hoy. Mejora a Premium cuando necesites automatización con Telegram, OCR de tickets y reportes avanzados.
+            </p>
+          </div>
+        </section>
 
-                <div className="mb-6">
-                  <h3 className="text-2xl font-bold text-teal-900 dark:text-white mb-2">
-                    {plan.name}
-                  </h3>
-                  <p className="text-gray-600 dark:text-teal-200 text-sm mb-4">
-                    {plan.description}
-                  </p>
-                  <div className="flex items-baseline gap-1 mb-6">
-                    <span className="text-4xl font-bold text-teal-900 dark:text-white">
-                      {plan.price}
-                    </span>
-                    <span className="text-gray-600 dark:text-teal-200">
-                      {plan.period}
-                    </span>
+        {/* Pricing Cards */}
+        <section className="pb-16 px-4 sm:px-6">
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+              {/* Free */}
+              <div className="p-7 rounded-2xl border border-border bg-card shadow-xs flex flex-col justify-between space-y-6">
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-xl font-display font-bold text-foreground">
+                      Plan Gratuito
+                    </h2>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Ideal para empezar a ordenar tus gastos
+                    </p>
                   </div>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-4xl font-display font-bold text-foreground tabular-nums">
+                      $0
+                    </span>
+                    <span className="text-sm text-muted-foreground">/mes</span>
+                  </div>
+                  <Button
+                    onClick={handleGetStarted}
+                    variant="outline"
+                    size="lg"
+                    className="w-full"
+                  >
+                    Comenzar gratis
+                  </Button>
+                  <ul className="space-y-3 pt-3 text-sm text-foreground">
+                    {[
+                      "Hasta 2 Workspaces",
+                      "Hasta 2 miembros por workspace",
+                      "Transacciones ilimitadas",
+                      "Categorías predeterminadas y personalizadas",
+                      "Presupuesto mensual y gastos fijos",
+                      "Soporte por correo",
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-fresh-mint shrink-0 mt-0.5" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
+              </div>
 
-                <Button
-                  onClick={
-                    plan.price === "$0" ? handleGetStarted : handleUpgrade
-                  }
-                  className={`w-full mb-8 font-semibold py-2 rounded-lg transition ${
-                    plan.highlighted
-                      ? "bg-coral-500 hover:bg-coral-600 text-white"
-                      : "bg-teal-600 hover:bg-teal-700 text-white"
-                  }`}
+              {/* Premium */}
+              <div className="relative p-7 rounded-2xl border-2 border-warm-coral bg-card shadow-xl flex flex-col justify-between space-y-6">
+                <span className="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-warm-coral text-white dark:text-[#0B0F13] text-xs font-bold">
+                  Más popular
+                </span>
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-xl font-display font-bold text-foreground">
+                      Plan Premium
+                    </h2>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Automatización total y finanzas colaborativas sin límites
+                    </p>
+                  </div>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-4xl font-display font-bold text-foreground tabular-nums">
+                      $100 MXN
+                    </span>
+                    <span className="text-sm text-muted-foreground">/mes</span>
+                  </div>
+                  <Button
+                    onClick={handleUpgrade}
+                    variant="coral"
+                    size="lg"
+                    className="w-full"
+                  >
+                    {user?.plan === "premium"
+                      ? "Ya tienes Premium"
+                      : "Actualizar a Premium"}
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                  <ul className="space-y-3 pt-3 text-sm text-foreground">
+                    {[
+                      "Workspaces ilimitados",
+                      "Miembros ilimitados por workspace",
+                      "Bot de Telegram (texto y fotos de tickets con OCR)",
+                      "Análisis y sugerencias automáticas de ahorro",
+                      "Reportes avanzados y tendencias de 6 meses",
+                      "Exportación a CSV y soporte prioritario",
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-fresh-mint shrink-0 mt-0.5" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Hybrid Callout */}
+            <div className="p-5 rounded-2xl bg-mint-tint text-mint-ink flex items-start sm:items-center gap-3">
+              <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5 sm:mt-0" />
+              <p className="text-xs sm:text-sm font-medium leading-relaxed">
+                <strong className="font-bold">Modelo Híbrido Inteligente:</strong>{" "}
+                Si el dueño de un workspace tiene Premium, todos los miembros invitados a ese workspace disfrutan de las funciones Premium sin costo adicional.
+              </p>
+            </div>
+
+            {/* Comparison Table */}
+            <div className="pt-8">
+              <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+                <div className="px-6 py-5 border-b border-border">
+                  <h2 className="text-xl font-display font-bold text-foreground">
+                    Comparativa detallada
+                  </h2>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-surface-elevated/60">
+                      <tr>
+                        <th className="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Característica
+                        </th>
+                        <th className="px-6 py-3.5 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Gratuito
+                        </th>
+                        <th className="px-6 py-3.5 text-center text-xs font-semibold uppercase tracking-wider text-primary-teal dark:text-fresh-mint">
+                          Premium
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {comparisonRows.map((row) => (
+                        <tr
+                          key={row.name}
+                          className="hover:bg-surface-elevated/40 transition-colors"
+                        >
+                          <td className="px-6 py-3.5 font-medium text-foreground">
+                            {row.name}
+                          </td>
+                          <td className="px-6 py-3.5 text-center text-muted-foreground">
+                            {typeof row.free === "boolean" ? (
+                              row.free ? (
+                                <Check className="w-4 h-4 text-fresh-mint mx-auto" />
+                              ) : (
+                                <Minus className="w-4 h-4 text-muted-foreground/40 mx-auto" />
+                              )
+                            ) : (
+                              <span className="font-medium">{row.free}</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-3.5 text-center font-semibold text-foreground">
+                            {typeof row.premium === "boolean" ? (
+                              <Check className="w-4 h-4 text-fresh-mint mx-auto" />
+                            ) : (
+                              <span>{row.premium}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="py-16 px-4 sm:px-6 border-t border-border/60 bg-surface-elevated/40">
+          <div className="max-w-3xl mx-auto">
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-foreground text-center mb-10">
+              Preguntas frecuentes
+            </h2>
+            <div className="space-y-3">
+              {faqItems.map((item) => (
+                <details
+                  key={item.question}
+                  className="group rounded-2xl border border-border bg-card p-5 cursor-pointer"
                 >
-                  {plan.cta}
+                  <summary className="flex items-center justify-between gap-4 font-semibold text-sm sm:text-base text-foreground list-none">
+                    <span>{item.question}</span>
+                    <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
+                    {item.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Bottom CTA */}
+        <section className="py-14 px-4 sm:px-6">
+          <div className="max-w-4xl mx-auto rounded-3xl bg-gradient-to-br from-[#0F2A38] to-[#1E6B7B] text-white p-8 sm:p-12 text-center space-y-4">
+            <h2 className="text-2xl sm:text-3xl font-display font-bold">
+              ¿Listo para tomar el control?
+            </h2>
+            <p className="text-sm sm:text-base text-white/80 max-w-lg mx-auto">
+              Empieza gratis y descubre lo fácil que es llevar tus finanzas personales y compartidas.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+              <Button onClick={handleGetStarted} variant="coral" size="lg">
+                {userAuth ? "Ir al Dashboard" : "Crear cuenta gratis"}
+              </Button>
+              {!userAuth && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                >
+                  <Link href="/">Volver al inicio</Link>
                 </Button>
-
-                <div className="space-y-4 flex-1">
-                  {plan.features.map((feature) => (
-                    <div key={feature.name} className="flex items-start gap-3">
-                      {feature.included ? (
-                        <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                      ) : (
-                        <X className="w-5 h-5 text-gray-300 dark:text-teal-700 flex-shrink-0 mt-0.5" />
-                      )}
-                      <span
-                        className={`text-sm ${
-                          feature.included
-                            ? "text-gray-700 dark:text-teal-100"
-                            : "text-gray-500 dark:text-teal-300"
-                        }`}
-                      >
-                        {feature.name}
-                        {feature.detail && (
-                          <span className="block text-xs text-gray-500 dark:text-teal-300">
-                            ({feature.detail})
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            ))}
-          </div>
-
-          {/* Features Comparison Table */}
-          <div className="mt-16 bg-white dark:bg-teal-900 rounded-lg border border-gray-200 dark:border-teal-700 overflow-hidden">
-            <div className="p-6 border-b border-gray-200 dark:border-teal-700">
-              <h2 className="text-2xl font-bold text-teal-900 dark:text-white">
-                Comparativa Detallada
-              </h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 dark:bg-teal-800">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                      Característica
-                    </th>
-                    <th className="px-6 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">
-                      Gratuito
-                    </th>
-                    <th className="px-6 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">
-                      Premium
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-teal-700">
-                  {pricingPlans[0].features.map((feature) => (
-                    <tr
-                      key={feature.name}
-                      className="hover:bg-gray-50 dark:hover:bg-teal-800 transition"
-                    >
-                      <td className="px-6 py-4 text-sm text-gray-700 dark:text-teal-100">
-                        {feature.name}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {feature.included ? (
-                          <Check className="w-5 h-5 text-green-500 mx-auto" />
-                        ) : (
-                          <X className="w-5 h-5 text-gray-300 dark:text-teal-700 mx-auto" />
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <Check className="w-5 h-5 text-green-500 mx-auto" />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              )}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* FAQ Section */}
-      <section className="py-16 px-6 bg-white dark:bg-teal-900">
-        <div className="container mx-auto max-w-3xl">
-          <h2 className="text-3xl font-bold text-teal-900 dark:text-white text-center mb-12">
-            Preguntas Frecuentes
-          </h2>
-
-          <div className="space-y-6">
-            {faqItems.map((item, index) => (
-              <details
-                key={index}
-                className="group bg-gray-50 dark:bg-teal-800 rounded-lg border border-gray-200 dark:border-teal-700 p-6 cursor-pointer transition hover:shadow-md"
-              >
-                <summary className="flex items-center justify-between font-semibold text-teal-900 dark:text-white">
-                  <span>{item.question}</span>
-                  <span className="text-coral-500 transition group-open:rotate-180">
-                    ▼
-                  </span>
-                </summary>
-                <p className="mt-4 text-gray-600 dark:text-teal-100 leading-relaxed">
-                  {item.answer}
-                </p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-16 px-6 bg-gradient-to-r from-teal-600 to-teal-800 dark:from-teal-800 dark:to-teal-900">
-        <div className="container mx-auto text-center">
-          <h2 className="text-3xl font-bold text-white mb-4">
-            ¿Listo para controlar tus finanzas?
-          </h2>
-          <p className="text-teal-100 mb-8 text-lg">
-            Comienza hoy mismo. Es gratis, sin tarjeta de crédito requerida.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button
-              onClick={handleGetStarted}
-              className="bg-white text-teal-600 hover:bg-gray-100 font-semibold px-8 py-3 rounded-lg transition"
-            >
-              Registrarse Gratis
-            </Button>
-            {!userAuth && (
-              <Link
-                href="/"
-                className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-teal-600 font-semibold px-8 py-3 rounded-lg transition flex items-center justify-center"
-              >
-                Volver al Inicio
-              </Link>
-            )}
-          </div>
-        </div>
-      </section>
-    </main>
+      <PublicFooter />
+    </div>
   );
 }

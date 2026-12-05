@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Sparkles } from "lucide-react";
 
 interface PlanBadgeProps {
   plan: "free" | "premium";
@@ -9,26 +10,24 @@ interface PlanBadgeProps {
 }
 
 export default function PlanBadge({ plan, showUpgradeButton = true }: PlanBadgeProps) {
-
   if (plan === "premium") {
     return (
-      <div className="flex items-center gap-2">
-        <Badge variant="success" className="bg-gradient-to-r from-yellow-400 to-orange-500 text-white">
-          ⭐ Premium
-        </Badge>
-      </div>
+      <Badge variant="mint" className="gap-1">
+        <Sparkles className="w-3 h-3" aria-hidden="true" />
+        Premium
+      </Badge>
     );
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Badge variant="outline">Plan Gratuito</Badge>
+    <div className="inline-flex items-center gap-2">
+      <Badge variant="outline">Gratuito</Badge>
       {showUpgradeButton && (
         <Link
           href="/pricing"
-          className="text-xs font-semibold text-coral-500 hover:text-coral-600 dark:hover:text-coral-400 transition"
+          className="text-xs font-semibold text-warm-coral hover:text-coral-hover transition-colors"
         >
-          Actualizar →
+          Mejorar →
         </Link>
       )}
     </div>

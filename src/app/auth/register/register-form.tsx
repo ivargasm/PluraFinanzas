@@ -2,231 +2,338 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useAuthStore } from "../../store/Store";
-
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { EyeIcon, EyeOffIcon } from "lucide-react"
+import { AuthSplitLayout } from "../../components/AuthSplitLayout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Eye,
+  EyeOff,
+  AlertCircle,
+  Check,
+  Sparkles,
+  Loader2,
+  ArrowRight,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function RegisterForm() {
-    const router = useRouter();
-    const searchParams = useSearchParams();
-    const invitationToken = searchParams.get('invitation');
-    const { registerUser, userAuth, user } = useAuthStore();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const invitationToken = searchParams.get("invitation");
+  const { registerUser, userAuth, user } = useAuthStore();
 
-    const [form, setForm] = useState({
-        username: "",
-        email: "",
-        password: "",
-        confirmPassword: ""
-    });
-    const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [form, setForm] = useState({
+    username: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
 
-    const [showPassword, setShowPassword] = useState(false)
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-    
-    const togglePasswordVisibility = () => {
-        setShowPassword(!showPassword)
+  useEffect(() => {
+    if (userAuth || user) {
+      router.push("/dashboard");
+    }
+  }, [user, userAuth, router]);
+
+  const pwdChecks = {
+    length: form.password.length >= 8,
+    upper: /[A-Z]/.test(form.password),
+    number: /[0-9]/.test(form.password),
+    special: /[^A-Za-z0-9]/.test(form.password),
+  };
+
+  const validateForm = () => {
+    const newErrors: string[] = [];
+
+    if (!/^[a-zA-Z0-9_]+$/.test(form.username)) {
+      newErrors.push(
+        "El usuario solo puede contener letras, números y guiones bajos."
+      );
+    }
+    if (form.username.length < 3 || form.username.length > 50) {
+      newErrors.push("El nombre de usuario debe tener entre 3 y 50 caracteres.");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      newErrors.push("El correo electrónico no es válido.");
+    }
+    if (form.email.length > 100) {
+      newErrors.push("El correo electrónico es demasiado largo.");
+    }
+    if (form.password.length < 8) {
+      newErrors.push("La contraseña debe tener al menos 8 caracteres.");
+    }
+    if (
+      !pwdChecks.upper ||
+      !/[a-z]/.test(form.password) ||
+      !pwdChecks.number ||
+      !pwdChecks.special
+    ) {
+      newErrors.push(
+        "La contraseña debe incluir mayúscula, minúscula, número y carácter especial."
+      );
+    }
+    if (form.password.length > 72) {
+      newErrors.push("La contraseña no debe exceder 72 caracteres.");
+    }
+    if (form.password !== form.confirmPassword) {
+      newErrors.push("Las contraseñas no coinciden.");
+    }
+    if (!acceptedTerms) {
+      newErrors.push(
+        "Debes aceptar los Términos y Condiciones y el Aviso de Privacidad."
+      );
     }
 
-    const toggleConfirmPasswordVisibility = () => {
-        setShowConfirmPassword(!showConfirmPassword)
+    setErrors(newErrors);
+    return newErrors.length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    setIsSubmitting(true);
+    try {
+      const result = await registerUser(
+        form.username,
+        form.email,
+        form.password,
+        invitationToken
+      );
+      if (result.ok) {
+        router.push("/auth/login");
+      } else {
+        setErrors([result.error || "Error al registrar. Inténtalo nuevamente."]);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-    useEffect(() => {
-        if ((userAuth || user)) {
-            router.push('/profile');
-        }
-    }, [user, userAuth, router]);
-
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [errors, setErrors] = useState<string[]>([]);
-
-    const validateForm = () => {
-        const newErrors = [];
-
-        // Validar nombre de usuario
-        if (!/^[a-zA-Z0-9_]+$/.test(form.username)) {
-            newErrors.push("El nombre de usuario solo puede contener letras, números y guiones bajos.");
-        }
-        if (form.username.length < 3 || form.username.length > 50) {
-            newErrors.push("El nombre de usuario debe tener entre 3 y 50 caracteres.");
-        }
-
-        // Validar email
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-            newErrors.push("El correo electrónico no es válido.");
-        }
-        if (form.email.length > 100) {
-            newErrors.push("El correo electrónico es demasiado largo.");
-        }
-
-        // Validar contraseña
-        if (form.password.length < 8) {
-            newErrors.push("La contraseña debe tener al menos 8 caracteres.");
-        }
-        if (!/[A-Z]/.test(form.password) || !/[a-z]/.test(form.password) || !/[0-9]/.test(form.password) || !/[^A-Za-z0-9]/.test(form.password)) {
-            newErrors.push("La contraseña debe incluir una mayúscula, una minúscula, un número y un carácter especial.");
-        }
-        if (form.password.length > 72) {
-            newErrors.push("La contraseña no debe exceder 72 caracteres.");
-        }
-
-        // Validar confirmación de contraseña
-        if (form.password !== form.confirmPassword) {
-            newErrors.push("Las contraseñas no coinciden.");
-        }
-
-        // Validar aceptación de términos
-        if (!acceptedTerms) {
-            newErrors.push("Debes aceptar los Términos y Condiciones y el Aviso de Privacidad.");
-        }
-
-        setErrors(newErrors);
-        return newErrors.length === 0;
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!validateForm()) return;
-
-        setIsSubmitting(true);
-        try {
-            const result = await registerUser(form.username, form.email, form.password, invitationToken);
-            if (result.ok) {
-                router.push("/auth/login");
-            } else {
-                setErrors([result.error || "Error al registrar. Inténtalo nuevamente."]);
-            }
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    return (
-        <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900 p-4">
-            <form onSubmit={handleSubmit}>
-                <Card className="w-full max-w-md shadow-lg bg-white dark:bg-gray-800">
-                    {errors.length > 0 && (
-                        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded">
-                            {errors.map((error, index) => (
-                                <p key={index}>• {error}</p>
-                            ))}
-                        </div>
-                    )}
-                    <CardHeader className="space-y-1">
-                        <CardTitle className="text-2xl font-bold text-center text-gray-900 dark:text-white">Crear cuenta</CardTitle>
-                        <CardDescription className="text-center text-gray-500 dark:text-gray-400">Ingresa tus datos para registrarte</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                            <Label className="text-gray-700 dark:text-gray-300" htmlFor="username">Usuario</Label>
-                            <Input className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600" id="username" 
-                                placeholder="Ingresa tu nombre de usuario" 
-                                value={form.username}
-                                onChange={(e) => setForm({ ...form, username: e.target.value.trim() })}
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label className="text-gray-700 dark:text-gray-300" htmlFor="email">Correo electrónico</Label>
-                            <Input className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600" id="email" type="email" 
-                                placeholder="tu@ejemplo.com"
-                                value={form.email}
-                                onChange={(e) => setForm({ ...form, email: e.target.value.trim() })}
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label className="text-gray-700 dark:text-gray-300" htmlFor="password">Contraseña</Label>
-                            <div className="relative">
-                                <Input className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600" id="password" 
-                                    type={showPassword ? "text" : "password"} 
-                                    placeholder="Ingresa tu contraseña" 
-                                    value={form.password}
-                                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                                />
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                                    onClick={togglePasswordVisibility}
-                                >
-                                    {showPassword ? (
-                                        <EyeOffIcon className="h-4 w-4 text-gray-500" />
-                                    ) : (
-                                        <EyeIcon className="h-4 w-4 text-gray-500" />
-                                    )}
-                                    <span className="sr-only">{showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}</span>
-                                </Button>
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label className="text-gray-700 dark:text-gray-300" htmlFor="confirmPassword">Repetir contraseña</Label>
-                            <div className="relative">
-                                <Input className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600"
-                                    id="confirmPassword"
-                                    type={showConfirmPassword ? "text" : "password"}
-                                    placeholder="Confirma tu contraseña"
-                                    value={form.confirmPassword}
-                                    onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                                />
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                                    onClick={toggleConfirmPasswordVisibility}
-                                >
-                                    {showConfirmPassword ? (
-                                        <EyeOffIcon className="h-4 w-4 text-gray-500" />
-                                    ) : (
-                                        <EyeIcon className="h-4 w-4 text-gray-500" />
-                                    )}
-                                    <span className="sr-only">{showConfirmPassword ? "Ocultar contraseña" : "Mostrar contraseña"}</span>
-                                </Button>
-                            </div>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                            <input
-                                type="checkbox"
-                                id="terms"
-                                checked={acceptedTerms}
-                                onChange={(e) => setAcceptedTerms(e.target.checked)}
-                                className="mt-1 cursor-pointer"
-                            />
-                            <Label htmlFor="terms" className="text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
-                                Acepto los{" "}
-                                <Link href="/terms" target="_blank" className="text-primary hover:underline">
-                                    Términos y Condiciones
-                                </Link>
-                                {" "}y el{" "}
-                                <Link href="/privacy" target="_blank" className="text-primary hover:underline">
-                                    Aviso de Privacidad
-                                </Link>
-                            </Label>
-                        </div>
-                    </CardContent>
-                    <CardFooter className="flex flex-col space-y-4">
-                        <Button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="w-full bg-gray-700 dark:bg-gray-700 border-gray-300 dark:border-gray-600 hover:bg-primary/90 text-white"
-                        >
-                            {isSubmitting ? "Registrando..." : "Registrarse"}
-                        </Button>
-                        <div className="text-center text-sm">
-                            ¿Ya tienes una cuenta?{" "}
-                            <Link href="/auth/login" className="text-slate-800 dark:text-slate-300 hover:underline font-medium">
-                                Iniciar sesión
-                            </Link>
-                        </div>
-                    </CardFooter>
-                </Card>
-
-            </form>
+  return (
+    <AuthSplitLayout
+      badgeText="Gratis para empezar • Sin tarjeta"
+      headline="Ordena tus gastos y comparte presupuestos sin complicaciones."
+    >
+      <div className="space-y-5">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-foreground">
+            Crear cuenta gratis
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Empieza con hasta 2 workspaces y control mensual al instante.
+          </p>
         </div>
-    );
+
+        {invitationToken && (
+          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-mint-tint text-mint-ink text-xs font-medium">
+            <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              Has sido invitado a unirte a un workspace compartido. Al completar tu registro quedarás conectado automáticamente.
+            </span>
+          </div>
+        )}
+
+        {errors.length > 0 && (
+          <div
+            className="p-3.5 rounded-xl bg-coral-tint text-coral-ink text-xs space-y-1"
+            role="alert"
+          >
+            {errors.map((err, idx) => (
+              <div key={idx} className="flex items-start gap-2">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{err}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <Label htmlFor="username" className="text-xs font-semibold">
+              Nombre de usuario
+            </Label>
+            <Input
+              id="username"
+              placeholder="ej. carlos_finanzas"
+              value={form.username}
+              onChange={(e) =>
+                setForm({ ...form, username: e.target.value.trim() })
+              }
+              required
+              className="h-10 bg-card"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-xs font-semibold">
+              Correo electrónico
+            </Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="tu@correo.com"
+              value={form.email}
+              onChange={(e) =>
+                setForm({ ...form, email: e.target.value.trim() })
+              }
+              required
+              autoComplete="email"
+              className="h-10 bg-card"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="password" className="text-xs font-semibold">
+              Contraseña
+            </Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Mínimo 8 caracteres"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                required
+                className="h-10 pr-10 bg-card"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                className="absolute right-0 top-0 h-full px-3 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            {/* Strength pills */}
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {[
+                { ok: pwdChecks.length, label: "8+ caracteres" },
+                { ok: pwdChecks.upper, label: "Mayúscula" },
+                { ok: pwdChecks.number, label: "Número" },
+                { ok: pwdChecks.special, label: "Símbolo" },
+              ].map((req) => (
+                <span
+                  key={req.label}
+                  className={cn(
+                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors",
+                    req.ok
+                      ? "bg-mint-tint text-mint-ink"
+                      : "bg-surface-elevated text-muted-foreground"
+                  )}
+                >
+                  {req.ok && <Check className="w-3 h-3" />}
+                  {req.label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="confirmPassword" className="text-xs font-semibold">
+              Confirmar contraseña
+            </Label>
+            <div className="relative">
+              <Input
+                id="confirmPassword"
+                type={showConfirmPassword ? "text" : "password"}
+                placeholder="Repite tu contraseña"
+                value={form.confirmPassword}
+                onChange={(e) =>
+                  setForm({ ...form, confirmPassword: e.target.value })
+                }
+                required
+                className="h-10 pr-10 bg-card"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                aria-label={
+                  showConfirmPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                }
+                className="absolute right-0 top-0 h-full px-3 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <label
+            htmlFor="terms"
+            className="flex items-start gap-2.5 pt-1 text-xs text-muted-foreground cursor-pointer select-none"
+          >
+            <input
+              type="checkbox"
+              id="terms"
+              checked={acceptedTerms}
+              onChange={(e) => setAcceptedTerms(e.target.checked)}
+              className="mt-0.5 rounded border-input accent-primary cursor-pointer"
+            />
+            <span className="leading-relaxed">
+              Acepto los{" "}
+              <Link
+                href="/terms"
+                target="_blank"
+                className="font-semibold text-primary-teal dark:text-fresh-mint hover:underline"
+              >
+                Términos y Condiciones
+              </Link>{" "}
+              y el{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                className="font-semibold text-primary-teal dark:text-fresh-mint hover:underline"
+              >
+                Aviso de Privacidad
+              </Link>
+              .
+            </span>
+          </label>
+
+          <Button
+            type="submit"
+            variant="coral"
+            size="lg"
+            disabled={isSubmitting}
+            className="w-full mt-2"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Creando cuenta...
+              </>
+            ) : (
+              <>
+                Crear cuenta gratis
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </Button>
+        </form>
+
+        <p className="text-center text-sm text-muted-foreground pt-1">
+          ¿Ya tienes una cuenta?{" "}
+          <Link
+            href="/auth/login"
+            className="font-semibold text-primary-teal dark:text-fresh-mint hover:underline"
+          >
+            Iniciar sesión
+          </Link>
+        </p>
+      </div>
+    </AuthSplitLayout>
+  );
 }

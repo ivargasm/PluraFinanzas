@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
-import { Toaster } from "sonner"
-import Navbar from "./components/navbar";
+import { Toaster } from "sonner";
 import { ThemeProvider } from "./components/ThemeProvider";
-import { Analytics } from "@vercel/analytics/next"
+import { Analytics } from "@vercel/analytics/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -17,8 +21,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PluraFinanzas",
-  description: "PluraFinanzas - Tu gestor financiero personal y colaborativo",
+  title: "PluraFinanzas — Finanzas personales y compartidas bajo control",
+  description:
+    "Controla tus finanzas personales, en pareja, familia o con amigos. Presupuestos inteligentes, bot de Telegram con OCR de tickets y reportes claros.",
 };
 
 export default function RootLayout({
@@ -27,16 +32,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="es" className="scroll-smooth" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${inter.variable} ${geistMono.variable} font-body bg-background text-foreground antialiased selection:bg-primary/20 selection:text-foreground`}
       >
         <ThemeProvider>
           <Toaster richColors position="top-right" />
-          <Navbar />
           {children}
         </ThemeProvider>
-        <Analytics/>
+        <Analytics />
       </body>
     </html>
   );

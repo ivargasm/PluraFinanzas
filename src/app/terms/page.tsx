@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { PublicNavbar } from '../components/PublicNavbar';
+import { PublicFooter } from '../components/PublicFooter';
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-background py-20">
+    <div className="min-h-screen bg-background flex flex-col">
+      <PublicNavbar />
+      <div className="flex-1 py-12">
       <div className="max-w-4xl mx-auto px-6">
         <Link href="/" className="text-primary hover:underline mb-6 inline-block">
           ← Volver al inicio
@@ -84,11 +88,13 @@ export default function TermsPage() {
             <p className="mt-2">Puedes eliminar tu cuenta en cualquier momento desde la configuración.</p>
           </section>
 
-          <section className="bg-primary/10 p-6 rounded-lg">
+          <section className="bg-primary/10 p-6 rounded-xl border border-border">
             <p className="font-semibold text-center">Al usar PluraFinanzas, aceptas estos Términos y Condiciones.</p>
           </section>
         </div>
       </div>
+      </div>
+      <PublicFooter />
     </div>
   );
 }

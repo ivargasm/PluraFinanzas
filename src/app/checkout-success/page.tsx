@@ -1,10 +1,20 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "../store/Store";
 import { API_URL } from "../lib/constants";
-import { Loader2, CheckCircle } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
+import ThemeToggle from "../components/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import {
+  Loader2,
+  CheckCircle2,
+  Check,
+  ArrowRight,
+  Sparkles,
+} from "lucide-react";
 
 function CheckoutSuccessContent() {
   const router = useRouter();
@@ -30,18 +40,18 @@ function CheckoutSuccessContent() {
 
         timer = setTimeout(() => {
           router.push("/dashboard");
-        }, 2000);
+        }, 3500);
       } catch (error) {
         console.error("Error al refrescar datos:", error);
         timer = setTimeout(() => {
           router.push("/dashboard");
-        }, 2500);
+        }, 3500);
       } finally {
         setLoading(false);
       }
     };
 
-    handleSuccess();
+    void handleSuccess();
 
     return () => {
       if (timer) clearTimeout(timer);
@@ -49,27 +59,69 @@ function CheckoutSuccessContent() {
   }, [searchParams, userValid, router]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-50 to-teal-100 dark:from-teal-950 dark:to-teal-900 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-teal-900 rounded-lg shadow-xl p-8 max-w-md w-full text-center">
-        <div className="mb-6 flex justify-center">
-          {loading ? (
-            <Loader2 className="w-12 h-12 text-coral-500 animate-spin" />
-          ) : (
-            <CheckCircle className="w-12 h-12 text-green-500" />
-          )}
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <header className="px-6 py-4 flex items-center justify-between max-w-5xl w-full mx-auto">
+        <Link href="/">
+          <BrandLogo size="sm" />
+        </Link>
+        <ThemeToggle />
+      </header>
+
+      <main className="flex-1 flex items-center justify-center px-4 py-10">
+        <div className="max-w-md w-full rounded-2xl border border-border bg-card shadow-xl p-7 sm:p-8 text-center space-y-6">
+          <div className="flex justify-center">
+            {loading ? (
+              <div className="w-16 h-16 rounded-2xl bg-primary/12 text-primary-teal dark:text-fresh-mint flex items-center justify-center">
+                <Loader2 className="w-8 h-8 animate-spin" />
+              </div>
+            ) : (
+              <div className="w-16 h-16 rounded-2xl bg-mint-tint text-mint-ink flex items-center justify-center">
+                <CheckCircle2 className="w-9 h-9" />
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-display font-bold text-foreground">
+              {loading
+                ? "Activando tu cuenta..."
+                : "¡Bienvenido a PluraFinanzas Premium!"}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {loading
+                ? "Estamos verificando tu pago con Stripe."
+                : `Tu plan ${user?.plan === "premium" ? "Premium" : "actualizado"} ya está listo. Te redirigiremos automáticamente en unos segundos.`}
+            </p>
+          </div>
+
+          <div className="text-left p-4 rounded-xl bg-surface-elevated/60 border border-border/60 space-y-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-primary-teal dark:text-fresh-mint" />
+              Desbloqueado en tu cuenta
+            </p>
+            <ul className="space-y-1.5 text-xs sm:text-sm text-foreground">
+              {[
+                "Bot de Telegram con escaneo OCR de tickets",
+                "Reportes avanzados y tendencias de 6 meses",
+                "Sugerencias automáticas de ahorro",
+                "Workspaces y miembros ilimitados",
+              ].map((item) => (
+                <li key={item} className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-fresh-mint shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <Button asChild variant="coral" size="lg" className="w-full">
+            <Link href="/dashboard">
+              Ir a mi Dashboard
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </Button>
         </div>
-        <h1 className="text-2xl font-bold text-teal-900 dark:text-white mb-3">
-          {loading ? "¡Pago Exitoso!" : "¡Cuenta Activada!"}
-        </h1>
-        <p className="text-gray-600 dark:text-teal-200 mb-6">
-          {loading
-            ? "Tu plan Premium está siendo activado. Te estamos redirigiendo al dashboard..."
-            : `Tu plan ${user?.plan === "premium" ? "Premium" : "Gratuito"} está listo. Redirigiendo...`}
-        </p>
-        <div className="inline-block px-4 py-2 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-lg text-sm">
-          {loading ? "Cargando tu cuenta..." : "Finalizando..."}
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
@@ -78,7 +130,7 @@ export default function CheckoutSuccessPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center">
+        <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">
           Cargando...
         </div>
       }

@@ -1,13 +1,32 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
-import { useWorkspaceStore } from '../store/workspaceStore';
-import { useAuthStore } from '../store/Store';
-import { API_URL } from '../lib/constants';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { toast } from 'sonner';
-import UpgradeModal from './UpgradeModal';
+import { useState, useCallback, useEffect } from "react";
+import { useWorkspaceStore } from "../store/workspaceStore";
+import { useAuthStore } from "../store/Store";
+import { API_URL } from "../lib/constants";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import UpgradeModal from "./UpgradeModal";
+import {
+  Sparkles,
+  AlertTriangle,
+  Lightbulb,
+  TrendingUp,
+  BarChart3,
+  Check,
+  Trash2,
+  RefreshCw,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface Insight {
   id: number;
@@ -19,46 +38,83 @@ interface Insight {
   created_at: string;
 }
 
-export default function InsightsPanel() {
+interface InsightsPanelProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+  onUnreadCountChange?: (count: number) => void;
+}
+
+export default function InsightsPanel({
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+  onUnreadCountChange,
+}: InsightsPanelProps) {
   const { currentWorkspace } = useWorkspaceStore();
   const { user } = useAuthStore();
   const [insights, setInsights] = useState<Insight[]>([]);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
 
   const loadInsights = useCallback(async () => {
     if (!currentWorkspace) return;
     try {
       const params = new URLSearchParams({ workspace_id: String(currentWorkspace.id) });
       const res = await fetch(`${API_URL}/insights/?${params.toString()}`, {
-        credentials: 'include',
+        credentials: "include",
       });
 
       if (res.status === 401) {
-        window.dispatchEvent(new Event('plura:unauthorized'));
+        window.dispatchEvent(new Event("plura:unauthorized"));
         return;
       }
 
       if (res.status === 403) {
         setInsights([]);
+        onUnreadCountChange?.(0);
         return;
       }
 
       if (res.ok) {
-        const data = await res.json();
+        const data: Insight[] = await res.json();
         setInsights(data);
+        onUnreadCountChange?.(data.filter((i) => !i.is_read).length);
       }
     } catch (error) {
-      console.error('Error loading insights:', error);
+      console.error("Error loading insights:", error);
     }
-  }, [currentWorkspace]);
+  }, [currentWorkspace, onUnreadCountChange]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchInitial = async () => {
+      if (!currentWorkspace || !active) return;
+      await loadInsights();
+    };
+    void fetchInitial();
+    return () => {
+      active = false;
+    };
+  }, [currentWorkspace, loadInsights]);
+
+  const setOpen = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    onOpenChange?.(next);
+    if (next && currentWorkspace) {
+      void loadInsights();
+    }
+  };
 
   const generateInsights = async () => {
     if (!currentWorkspace) return;
 
-    const hasUserPremium = user?.plan === 'premium';
-    const hasWorkspacePremium = currentWorkspace.plan === 'premium';
+    const hasUserPremium = user?.plan === "premium";
+    const hasWorkspacePremium = currentWorkspace.plan === "premium";
 
     if (!hasUserPremium && !hasWorkspacePremium) {
       setShowUpgradeModal(true);
@@ -69,8 +125,8 @@ export default function InsightsPanel() {
     try {
       const params = new URLSearchParams({ workspace_id: String(currentWorkspace.id) });
       const res = await fetch(`${API_URL}/insights/generate?${params.toString()}`, {
-        method: 'POST',
-        credentials: 'include',
+        method: "POST",
+        credentials: "include",
       });
 
       if (res.status === 403) {
@@ -80,14 +136,14 @@ export default function InsightsPanel() {
 
       if (res.ok) {
         const data = await res.json();
-        toast.success(data.message);
-        loadInsights();
+        toast.success(data.message || "Análisis completado");
+        await loadInsights();
       } else {
         const err = await res.json().catch(() => ({}));
-        toast.error(err.detail || 'Error al generar sugerencias');
+        toast.error(err.detail || "Error al generar sugerencias");
       }
     } catch {
-      toast.error('Error al generar sugerencias');
+      toast.error("Error al generar sugerencias");
     } finally {
       setLoading(false);
     }
@@ -96,152 +152,191 @@ export default function InsightsPanel() {
   const markAsRead = async (id: number) => {
     try {
       const res = await fetch(`${API_URL}/insights/${id}/read`, {
-        method: 'PATCH',
-        credentials: 'include',
+        method: "PATCH",
+        credentials: "include",
       });
       if (res.ok) {
-        loadInsights();
+        await loadInsights();
       }
     } catch (error) {
-      console.error('Error marking as read:', error);
+      console.error("Error marking as read:", error);
     }
   };
 
   const deleteInsight = async (id: number) => {
     try {
       const res = await fetch(`${API_URL}/insights/${id}`, {
-        method: 'DELETE',
-        credentials: 'include',
+        method: "DELETE",
+        credentials: "include",
       });
       if (res.ok) {
-        toast.success('Sugerencia eliminada');
-        loadInsights();
+        toast.success("Sugerencia eliminada");
+        await loadInsights();
       } else {
-        toast.error('No se pudo eliminar la sugerencia');
+        toast.error("No se pudo eliminar la sugerencia");
       }
     } catch {
-      toast.error('Error al eliminar');
-    }
-  };
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    setOpen(nextOpen);
-    if (nextOpen && currentWorkspace) {
-      void loadInsights();
+      toast.error("Error al eliminar");
     }
   };
 
   const unreadCount = insights.filter((i) => !i.is_read).length;
 
-  const getIcon = (type: string) => {
+  const renderIcon = (type: string, priority: string) => {
+    const iconColor =
+      priority === "high"
+        ? "text-warm-coral"
+        : priority === "medium"
+        ? "text-amber-ink"
+        : "text-primary-teal dark:text-fresh-mint";
+
     switch (type) {
-      case 'alert':
-        return '⚠️';
-      case 'tip':
-        return '💡';
-      case 'prediction':
-        return '🔮';
-      case 'comparison':
-        return '📊';
+      case "alert":
+        return <AlertTriangle className={cn("w-4 h-4", iconColor)} aria-hidden="true" />;
+      case "tip":
+        return <Lightbulb className={cn("w-4 h-4", iconColor)} aria-hidden="true" />;
+      case "prediction":
+        return <TrendingUp className={cn("w-4 h-4", iconColor)} aria-hidden="true" />;
+      case "comparison":
+        return <BarChart3 className={cn("w-4 h-4", iconColor)} aria-hidden="true" />;
       default:
-        return '📌';
+        return <Sparkles className={cn("w-4 h-4", iconColor)} aria-hidden="true" />;
     }
   };
 
-  const getPriorityColor = (priority: string) => {
+  const getPriorityAccent = (priority: string) => {
     switch (priority) {
-      case 'high':
-        return 'border-l-4 border-red-500 bg-red-50 dark:bg-red-950';
-      case 'medium':
-        return 'border-l-4 border-yellow-500 bg-yellow-50 dark:bg-yellow-950';
-      case 'low':
-        return 'border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-950';
+      case "high":
+        return "border-l-warm-coral";
+      case "medium":
+        return "border-l-amber-500";
+      case "low":
+        return "border-l-fresh-mint";
       default:
-        return 'border-l-4 border-gray-500';
+        return "border-l-primary-teal";
     }
   };
 
   return (
     <>
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogTrigger asChild>
-          <Button variant="outline" className="relative hover:text-info">
-            🔔 Sugerencias
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                {unreadCount}
-              </span>
-            )}
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>💡 Análisis y Sugerencias de Gasto</DialogTitle>
-          </DialogHeader>
+      <Dialog open={open} onOpenChange={setOpen}>
+        {!hideTrigger && (
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm" className="relative gap-2">
+              <Sparkles className="w-4 h-4 text-primary-teal dark:text-fresh-mint" />
+              <span>Sugerencias</span>
+              {unreadCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-warm-coral text-white dark:text-[#0B0F13] text-[10px] font-bold tabular-nums">
+                  {unreadCount}
+                </span>
+              )}
+            </Button>
+          </DialogTrigger>
+        )}
 
-          <div className="space-y-4">
-            <div className="flex gap-2">
-              <Button onClick={generateInsights} disabled={loading} className="flex-1">
-                {loading ? 'Analizando...' : '🔄 Analizar mis gastos'}
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-card border-border">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-6">
+              <div>
+                <div className="flex items-center gap-2">
+                  <DialogTitle className="text-lg font-display font-bold text-foreground">
+                    Análisis y Sugerencias
+                  </DialogTitle>
+                  {unreadCount > 0 && (
+                    <Badge variant="coral" className="tabular-nums">
+                      {unreadCount} sin leer
+                    </Badge>
+                  )}
+                </div>
+                <DialogDescription className="text-xs text-muted-foreground mt-1">
+                  Detectamos gastos hormiga, proyección de presupuesto y gastos inusuales en {currentWorkspace?.name}.
+                </DialogDescription>
+              </div>
+              <Button
+                onClick={generateInsights}
+                disabled={loading}
+                variant="default"
+                size="sm"
+                className="shrink-0"
+              >
+                <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+                {loading ? "Analizando..." : "Analizar gastos"}
               </Button>
             </div>
+          </DialogHeader>
 
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
             {insights.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>No hay sugerencias disponibles</p>
-                <p className="text-sm mt-2">
-                  Haz clic en &quot;Analizar mis gastos&quot; para detectar oportunidades de ahorro y alertas
+              <div className="text-center py-12 px-4 rounded-xl border border-dashed border-border bg-surface-elevated/40">
+                <div className="w-11 h-11 rounded-xl bg-mint-tint text-mint-ink flex items-center justify-center mx-auto mb-3">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-semibold text-foreground">
+                  Aún no hay sugerencias generadas
+                </p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                  Haz clic en &quot;Analizar gastos&quot; para revisar tu ritmo de gasto, suscripciones y oportunidades de ahorro.
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {insights.map((insight) => (
-                  <div
-                    key={insight.id}
-                    className={`p-4 rounded-lg ${getPriorityColor(insight.priority)} ${
-                      insight.is_read ? 'opacity-60' : ''
-                    }`}
-                  >
-                    <div className="flex justify-between items-start gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xl">{getIcon(insight.type)}</span>
-                          <h4 className="font-semibold text-foreground">{insight.title}</h4>
-                        </div>
-                        <p className="text-sm text-foreground/80">{insight.message}</p>
-                        <p className="text-xs text-muted-foreground mt-2">
-                          {new Date(insight.created_at).toLocaleDateString('es-MX', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
+              insights.map((insight) => (
+                <div
+                  key={insight.id}
+                  className={cn(
+                    "p-4 rounded-xl border border-border border-l-4 bg-card transition-all",
+                    getPriorityAccent(insight.priority),
+                    insight.is_read && "opacity-60"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center shrink-0 mt-0.5">
+                        {renderIcon(insight.type, insight.priority)}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-foreground leading-snug">
+                          {insight.title}
+                        </h4>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
+                          {insight.message}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground/80 mt-2">
+                          {new Date(insight.created_at).toLocaleDateString("es-MX", {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
                           })}
                         </p>
                       </div>
-                      <div className="flex flex-col gap-1">
-                        {!insight.is_read && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => markAsRead(insight.id)}
-                            className="text-xs"
-                          >
-                            ✓ Leído
-                          </Button>
-                        )}
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!insight.is_read && (
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => deleteInsight(insight.id)}
-                          className="text-xs text-red-600"
+                          onClick={() => markAsRead(insight.id)}
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                          title="Marcar como leído"
                         >
-                          Eliminar
+                          <Check className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Leído</span>
                         </Button>
-                      </div>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => deleteInsight(insight.id)}
+                        className="h-7 w-7 text-muted-foreground hover:text-warm-coral"
+                        aria-label="Eliminar sugerencia"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
                     </div>
                   </div>
-                ))}
-              </div>
+                </div>
+              ))
             )}
           </div>
         </DialogContent>

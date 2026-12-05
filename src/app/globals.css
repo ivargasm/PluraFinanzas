@@ -4,39 +4,62 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Core Semantic Palette */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Sidebar Tokens */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Brand & Status Tokens (Stitch Design System) */
+  --color-deep-teal: var(--deep-teal);
+  --color-ocean-teal: var(--ocean-teal);
+  --color-primary-teal: var(--primary-teal);
+  --color-fresh-mint: var(--fresh-mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-mint-tint: var(--mint-tint);
+  --color-mint-ink: var(--mint-ink);
+  --color-warm-coral: var(--warm-coral);
+  --color-coral-hover: var(--coral-hover);
+  --color-coral-tint: var(--coral-tint);
+  --color-coral-ink: var(--coral-ink);
+  --color-amber-tint: var(--amber-tint);
+  --color-amber-ink: var(--amber-ink);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
+
+  /* Charts */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Legacy Accent Scales */
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -54,6 +77,15 @@
   --color-coral-600: var(--coral-600);
   --color-mint-400: var(--mint-400);
   --color-mint-500: var(--mint-500);
+
+  /* Typography */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-headline: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -61,40 +93,66 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.98 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --radius: 0.75rem;
+
+  /* Light Mode — Crisp Fintech Canvas */
+  --background: #F8FAFB;
+  --foreground: #0F2A38;
+  --card: #FFFFFF;
+  --card-foreground: #0F2A38;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F2A38;
   --primary: #2B7A8B;
   --primary-foreground: #FFFFFF;
-  --secondary: #7DD3C0;
-  --secondary-foreground: #1E3A4C;
-  --muted: oklch(0.96 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: #A8E6CF;
-  --accent-foreground: #1E3A4C;
+  --secondary: #F2F6F8;
+  --secondary-foreground: #0F2A38;
+  --muted: #F2F6F8;
+  --muted-foreground: #475B66;
+  --accent: #E8F8F4;
+  --accent-foreground: #0D5C4B;
   --destructive: #FF6B6B;
-  --border: oklch(0.9 0 0);
-  --input: oklch(0.95 0 0);
+  --destructive-foreground: #FFFFFF;
+  --border: #E5EDF0;
+  --input: #DCE6EA;
   --ring: #2B7A8B;
-  --chart-1: #2B7A8B;
-  --chart-2: #7DD3C0;
-  --chart-3: #FF6B6B;
-  --chart-4: #A8E6CF;
-  --chart-5: #FF8585;
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
+
+  /* Sidebar Light */
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0F2A38;
   --sidebar-primary: #2B7A8B;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.9 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --success: #7DD3C0;
-  --warning: oklch(0.75 0.15 85);
+  --sidebar-accent: #E8F8F4;
+  --sidebar-accent-foreground: #0D5C4B;
+  --sidebar-border: #E5EDF0;
+  --sidebar-ring: #2B7A8B;
+
+  /* Brand & Adaptive Tints (Light) */
+  --deep-teal: #0F2A38;
+  --ocean-teal: #1E6B7B;
+  --primary-teal: #2B7A8B;
+  --fresh-mint: #5ECBB2;
+  --mint-soft: #7DD3C0;
+  --mint-tint: #E8F8F4;
+  --mint-ink: #0D5C4B;
+  --warm-coral: #FF6B6B;
+  --coral-hover: #F05656;
+  --coral-tint: #FFF0F0;
+  --coral-ink: #B82828;
+  --amber-tint: #FEF3C7;
+  --amber-ink: #92400E;
+  --surface-elevated: #F2F6F8;
+  --surface-hover: #EBF1F4;
+
+  /* Charts Light */
+  --chart-1: #2B7A8B;
+  --chart-2: #5ECBB2;
+  --chart-3: #FF6B6B;
+  --chart-4: #F5B971;
+  --chart-5: #64748B;
+
+  /* Legacy Scales */
+  --success: #5ECBB2;
+  --warning: #F59E0B;
   --info: #2B7A8B;
   --teal-50: #E6F7F9;
   --teal-100: #B3E5EC;
@@ -107,60 +165,85 @@
   --coral-300: #FFA3A3;
   --coral-400: #FF8585;
   --coral-500: #FF6B6B;
-  --coral-600: #FF5252;
+  --coral-600: #F05656;
   --mint-400: #A8E6CF;
-  --mint-500: #7DD3C0;
+  --mint-500: #5ECBB2;
 }
 
 .dark {
-  --background: #1E3A4C;
-  --foreground: #FFFFFF;
-  --card: #2B4A5C;
-  --card-foreground: #FFFFFF;
-  --popover: #2B4A5C;
-  --popover-foreground: #FFFFFF;
-  --primary: #7DD3C0;
-  --primary-foreground: #1E3A4C;
-  --secondary: #2B7A8B;
-  --secondary-foreground: #FFFFFF;
-  --muted: #2B4A5C;
-  --muted-foreground: #B3E5EC;
-  --accent: #A8E6CF;
-  --accent-foreground: #1E3A4C;
-  --destructive: #FF8585;
-  --border: #165A68;
-  --input: #2B4A5C;
-  --ring: #7DD3C0;
-  --chart-1: #7DD3C0;
-  --chart-2: #A8E6CF;
-  --chart-3: #FF8585;
-  --chart-4: #2B7A8B;
-  --chart-5: #FFA3A3;
-  --sidebar: #2B4A5C;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #7DD3C0;
-  --sidebar-primary-foreground: #1E3A4C;
-  --sidebar-accent: #2B4A5C;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #165A68;
-  --sidebar-ring: #7DD3C0;
-  --success: #A8E6CF;
-  --warning: oklch(0.8 0.18 85);
-  --info: #7DD3C0;
+  /* Dark Mode — Neutral Deep Obsidian & Graphite */
+  --background: #0B0F13;
+  --foreground: #F1F5F9;
+  --card: #131920;
+  --card-foreground: #F1F5F9;
+  --popover: #1B232C;
+  --popover-foreground: #F1F5F9;
+  --primary: #5ECBB2;
+  --primary-foreground: #0B0F13;
+  --secondary: #1B232C;
+  --secondary-foreground: #F1F5F9;
+  --muted: #171E26;
+  --muted-foreground: #8B9BB0;
+  --accent: #1B232C;
+  --accent-foreground: #5ECBB2;
+  --destructive: #FF7676;
+  --destructive-foreground: #0B0F13;
+  --border: #232D38;
+  --input: #232D38;
+  --ring: #5ECBB2;
+
+  /* Sidebar Dark */
+  --sidebar: #0E1318;
+  --sidebar-foreground: #F1F5F9;
+  --sidebar-primary: #5ECBB2;
+  --sidebar-primary-foreground: #0B0F13;
+  --sidebar-accent: rgba(94, 203, 178, 0.12);
+  --sidebar-accent-foreground: #5ECBB2;
+  --sidebar-border: #232D38;
+  --sidebar-ring: #5ECBB2;
+
+  /* Brand & Adaptive Tints (Dark) */
+  --deep-teal: #0F2A38;
+  --ocean-teal: #1E6B7B;
+  --primary-teal: #3895A8;
+  --fresh-mint: #5ECBB2;
+  --mint-soft: #7DD3C0;
+  --mint-tint: rgba(94, 203, 178, 0.12);
+  --mint-ink: #5ECBB2;
+  --warm-coral: #FF7676;
+  --coral-hover: #FF6060;
+  --coral-tint: rgba(255, 118, 118, 0.14);
+  --coral-ink: #FF8A8A;
+  --amber-tint: rgba(245, 185, 113, 0.14);
+  --amber-ink: #F5B971;
+  --surface-elevated: #171E26;
+  --surface-hover: #1B232C;
+
+  /* Charts Dark */
+  --chart-1: #5ECBB2;
+  --chart-2: #3895A8;
+  --chart-3: #FF7676;
+  --chart-4: #F5B971;
+  --chart-5: #8B9BB0;
+
+  /* Legacy Scales */
+  --success: #5ECBB2;
+  --warning: #F5B971;
+  --info: #3895A8;
   --teal-50: #E6F7F9;
   --teal-100: #B3E5EC;
   --teal-200: #7DD3DC;
-  --teal-600: #2B7A8B;
-  --teal-700: #1E6B7B;
-  --teal-800: #165A68;
-  --teal-900: #1E3A4C;
-  --teal-950: #0F2A38;
+  --teal-600: #3895A8;
+  --teal-700: #2B7A8B;
+  --teal-800: #1E6B7B;
+  --teal-900: #131920;
+  --teal-950: #0B0F13;
   --coral-300: #FFA3A3;
   --coral-400: #FF8585;
-  --coral-500: #FF6B6B;
-  --coral-600: #FF5252;
-  --mint-400: #A8E6CF;
-  --mint-500: #7DD3C0;
+  --coral-500: #FF7676;
+  --coral-600: #FF6060;
+  --mint-400: #7DD3C0;
+  --mint-500: #5ECBB2;
 }
 
 @layer base {
@@ -170,4 +253,12 @@
   body {
     @apply bg-background text-foreground;
   }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Tabular numbers utility for currency & analytics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
