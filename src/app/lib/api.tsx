@@ -101,6 +101,34 @@ export async function reset_password(url: string, new_password: string, token: s
     return res;
 }
 
+export async function refreshSession(url: string) {
+    const res = await authFetch(`${url}/auth/refresh`, {
+        method: 'POST',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data.detail || 'No se pudo renovar la sesión');
+    }
+    return data as { message: string; session_expires_at?: string };
+}
+
+export async function changePassword(
+    url: string,
+    current_password: string,
+    new_password: string
+) {
+    const res = await authFetch(`${url}/auth/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current_password, new_password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data.detail || 'No se pudo actualizar la contraseña');
+    }
+    return data as { message: string; session_expires_at?: string };
+}
+
 // Workspaces
 export async function createWorkspace(url: string, name: string, monthly_budget?: number) {
     const res = await authFetch(`${url}/workspaces/`, {
@@ -165,6 +193,47 @@ export async function removeWorkspaceMember(url: string, workspaceId: number, us
         throw new Error(err.detail || 'Error al eliminar miembro');
     }
     return res.json();
+}
+
+export async function getWorkspaceInvitations(url: string, workspaceId: number) {
+    const res = await authFetch(`${url}/workspaces/${workspaceId}/invitations`);
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Error al obtener invitaciones');
+    }
+    return res.json();
+}
+
+export async function resendWorkspaceInvitation(
+    url: string,
+    workspaceId: number,
+    invitationId: number
+) {
+    const res = await authFetch(
+        `${url}/workspaces/${workspaceId}/invitations/${invitationId}/resend`,
+        { method: 'POST' }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data.detail || 'Error al reenviar invitación');
+    }
+    return data;
+}
+
+export async function cancelWorkspaceInvitation(
+    url: string,
+    workspaceId: number,
+    invitationId: number
+) {
+    const res = await authFetch(
+        `${url}/workspaces/${workspaceId}/invitations/${invitationId}`,
+        { method: 'DELETE' }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data.detail || 'Error al cancelar invitación');
+    }
+    return data;
 }
 
 // Categories

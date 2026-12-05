@@ -16,6 +16,7 @@ import MemberManager from "./MemberManager";
 import WorkspaceSettings from "./WorkspaceSettings";
 import CreateWorkspace from "./CreateWorkspace";
 import TelegramLinkModal from "./TelegramLinkModal";
+import SessionExpiryDialog from "./SessionExpiryDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -448,6 +449,7 @@ export function AppShell({ children }: AppShellProps) {
           onOpenChange={setTelegramOpen}
           hideTrigger
         />
+        <SessionExpiryDialog />
       </div>
     </AppShellContext.Provider>
   );
