@@ -90,16 +90,26 @@ export default function MemberManager({
   const loadData = useCallback(async () => {
     if (!currentWorkspace) return;
     try {
-      const [membersData, invitationsData] = await Promise.all([
-        getWorkspaceMembers(API_URL, currentWorkspace.id),
-        getWorkspaceInvitations(API_URL, currentWorkspace.id).catch(() => []),
-      ]);
+      const membersData: Member[] = await getWorkspaceMembers(
+        API_URL,
+        currentWorkspace.id
+      );
       setMembers(membersData);
-      setInvitations(invitationsData);
+
+      const me = membersData.find((m) => String(m.user_id) === String(user?.id));
+      if (me?.role === "owner" || me?.role === "admin") {
+        const invitationsData = await getWorkspaceInvitations(
+          API_URL,
+          currentWorkspace.id
+        ).catch(() => []);
+        setInvitations(invitationsData);
+      } else {
+        setInvitations([]);
+      }
     } catch (error) {
       console.error("Error loading workspace members/invitations:", error);
     }
-  }, [currentWorkspace]);
+  }, [currentWorkspace, user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -317,7 +327,8 @@ export default function MemberManager({
             })}
           </div>
 
-          {/* Pending Invitations */}
+          {/* Pending Invitations (only visible to owner/admin) */}
+          {canManageInvitations && (
           <div className="space-y-2.5 pt-2 border-t border-border">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -404,6 +415,7 @@ export default function MemberManager({
               </div>
             )}
           </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -9,9 +9,7 @@ export interface AuthUser {
     role: string;
     plan: 'free' | 'premium' | string;
     subscription_status?: string;
-    subscription_id?: string;
     subscription_ends_at?: string;
-    stripe_customer_id?: string;
     session_expires_at?: string | null;
 }
 
